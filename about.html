@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142b3a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GEMY Academy | تعلّم يطوّرك">
+<meta property="og:description" content="كورسات عملية في المبيعات والإدارة والتسويق وتطوير الذات.">
+<meta property="og:url" content="https://gemyacademy.github.io/">
+<meta name="description" content="GEMY Academy: كورسات المبيعات والإدارة والتسويق والتنمية البشرية والذاتية.">
+<style>body{margin:0}
+/* GEMY Academy — visual refresh V2 */
+:root{
+ --bg:#f5f7f8;--card:#fff;--fg:#142b3a;--muted:#647681;--line:#e0e7eb;
+ --accent:#d69b45;--on:#142b3a;--c1:#167c75;--c2:#426ca8;--c3:#bd7045;--c4:#8062a6;
+ --head:'Alexandria',Tahoma,sans-serif;--body:'IBM Plex Sans Arabic',Tahoma,sans-serif;
+ color-scheme:light
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.9 var(--body);letter-spacing:0}
+.wrap{max-width:1160px;padding-inline:clamp(16px,4vw,36px)}
+header{position:sticky;top:0;z-index:20;margin-inline:calc(clamp(16px,4vw,36px)*-1);padding:15px clamp(16px,4vw,36px);background:rgba(245,247,248,.94);backdrop-filter:blur(14px);border-bottom:1px solid rgba(20,43,58,.08)}
+.brand{font-size:21px;letter-spacing:-.7px;color:#142b3a}
+.brand span{color:#b77a2d}
+nav{gap:clamp(12px,2.4vw,28px);align-items:center}
+nav a{font-size:14px;color:#536774;transition:color .2s}
+nav a:hover{color:#b77a2d}
+.hero{position:relative;isolation:isolate;min-height:390px;grid-template-columns:1.05fr .95fr;margin:24px 0 18px;border-radius:24px;background:radial-gradient(circle at 12% 10%,#28485a 0,#142b3a 42%,#0c1d28 100%);box-shadow:0 22px 55px rgba(17,39,53,.13)}
+.hero>div{padding:clamp(28px,5vw,58px);position:relative;z-index:2}
+.hero h1{font-size:clamp(29px,4.4vw,48px);line-height:1.55;max-width:18ch;color:#fff}
+.hero p{font-size:17px;line-height:2;color:#d2dce1;max-width:46ch;margin:16px 0 25px}
+.eyebrow,.section-kicker{display:inline-flex;align-items:center;gap:9px;color:#e8b96f;font-size:12px;font-weight:700;letter-spacing:.6px;margin-bottom:13px}
+.eyebrow:before{content:"";width:24px;height:2px;background:#e8b96f;border-radius:9px}
+.hero .btn{background:#e8b96f;border-color:#e8b96f;color:#172b36;font-weight:700}
+.hero .btn:hover{background:#f1ca8c;border-color:#f1ca8c;transform:translateY(-2px)}
+.hero .ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.42)}
+.hero .ghost:hover{background:rgba(255,255,255,.1);border-color:#fff}
+.photo{min-height:390px;object-position:center;opacity:.9;-webkit-mask-image:linear-gradient(to left,rgba(0,0,0,.35),#000 30%);mask-image:linear-gradient(to left,rgba(0,0,0,.35),#000 30%)}
+.btn{border-radius:10px;padding:11px 19px;font-size:14px;transition:transform .2s,background .2s,border-color .2s;box-shadow:none}
+.btn:hover{transform:translateY(-2px)}
+section{padding-block:48px}
+.section-intro{margin-bottom:22px}
+.section-kicker{color:#b77a2d;margin-bottom:5px}
+h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:7px}
+.section-intro p{margin:0;color:var(--muted)}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.course{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:27px;gap:11px;box-shadow:0 8px 25px rgba(20,43,58,.045);transition:transform .22s,box-shadow .22s,border-color .22s}
+.course:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--k)}
+.course:hover{transform:translateY(-4px);box-shadow:0 16px 35px rgba(20,43,58,.09);border-color:color-mix(in srgb,var(--k),white 65%)}
+.course h3{font-size:21px}
+.course p{color:var(--muted);line-height:1.8}
+.course ul{padding-inline-start:22px;line-height:2;color:#50636e;margin-top:2px}
+.course .btn{align-self:flex-start;margin-top:4px;background:transparent;color:var(--k);border-color:color-mix(in srgb,var(--k),white 45%)}
+.course .btn:hover{background:var(--k);border-color:var(--k);color:#fff}
+#how{background:#edf2f3;border-radius:22px;padding:38px clamp(20px,4vw,42px);margin-block:24px}
+#how h2{margin-bottom:24px}
+ol{gap:22px}
+ol li{border-top:3px solid #d8e1e4;padding-top:16px;color:var(--muted)}
+ol li::before{font-size:25px;color:#b77a2d;margin-bottom:6px}
+ol li h3{color:var(--fg);font-size:17px;margin-bottom:5px}
+.contact{border:1px solid #e4e8e9;border-radius:22px;padding:clamp(28px,5vw,48px);background:linear-gradient(135deg,#fff,#f8faf9);box-shadow:0 12px 35px rgba(20,43,58,.05)}
+.contact h2{font-size:clamp(24px,3.5vw,32px)}
+.contact p:not(.num){color:var(--muted)}
+.num{font-size:clamp(24px,4vw,32px);color:#167c75;letter-spacing:1px}
+.contact .ghost{background:transparent;color:#167c75;border-color:#b7d2ce}
+footer{padding-block:30px;color:#788891}
+a{transition:color .2s}
+a:focus-visible,button:focus-visible{outline:3px solid #d69b45;outline-offset:4px;border-radius:5px}
+@media(max-width:720px){
+ .wrap{padding-inline:16px}
+ header{margin-inline:-16px;padding:12px 16px}
+ nav{width:100%;justify-content:space-between;gap:8px;order:2}
+ nav a{font-size:12px}
+ .hero{grid-template-columns:1fr;margin-top:16px;border-radius:18px;min-height:0}
+ .hero>div{padding:24px 22px 30px}
+ .hero h1{font-size:29px}
+ .hero p{font-size:15px}
+ .photo{order:-1;min-height:0;height:220px;object-position:center 38%;-webkit-mask-image:linear-gradient(to top,transparent,#000 20%);mask-image:linear-gradient(to top,transparent,#000 20%)}
+ .grid,ol{grid-template-columns:1fr}
+ section{padding-block:34px}
+ .course{padding:23px}
+ #how{padding:28px 22px;border-radius:18px}
+ ol{gap:20px}
+ ol li{padding-top:12px}
+ .contact{border-radius:18px}
+}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){--bg:#101d25;--card:#172a35;--fg:#edf4f5;--muted:#a9bbc2;--line:#2b414c;color-scheme:dark}
+ :root:not([data-theme="light"]) body{background:var(--bg);color:var(--fg)}
+ :root:not([data-theme="light"]) header{background:rgba(16,29,37,.94);border-color:#263b45}
+ :root:not([data-theme="light"]) .brand{color:#edf4f5}
+ :root:not([data-theme="light"]) nav a{color:#bdcbd0}
+ :root:not([data-theme="light"]) .course{background:#172a35;border-color:#2b414c}
+ :root:not([data-theme="light"]) .course p,:root:not([data-theme="light"]) .course ul{color:#b4c4ca}
+ :root:not([data-theme="light"]) #how{background:#172a35}
+ :root:not([data-theme="light"]) ol li h3{color:#edf4f5}
+ :root:not([data-theme="light"]) .contact{background:linear-gradient(135deg,#172a35,#1c303a);border-color:#2b414c}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+</style>
+<title>GEMY Academy | كورسات المبيعات والإدارة والتسويق</title>
+<meta name="claude:search" content="موقع GEMY Academy لكورسات المبيعات والإدارة والتسويق والتنمية البشرية والذاتية، مع اشتراك عن طريق واتساب. Arabic right-to-left course academy landing page.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<style>
+/* layout: hero with faceted gem, four course cards, three-step enrolment, contact band */
+:root{--bg:#f3f7f7;--card:#fff;--fg:#0f2430;--muted:#50656f;--line:#d5e2e4;--accent:#0b6e75;--on:#fff;--c1:#0b7a70;--c2:#2f5fa8;--c3:#a8452f;--c4:#76489a;
+--head:'Alexandria',Tahoma,sans-serif;--body:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b181f;--card:#12242d;--fg:#e8f2f3;--muted:#9db4bc;--line:#243c47;--accent:#4fc7c4;--on:#05201f;--c1:#4cc9b8;--c2:#85b0f2;--c3:#f0977f;--c4:#c39be6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b181f;--card:#12242d;--fg:#e8f2f3;--muted:#9db4bc;--line:#243c47;--accent:#4fc7c4;--on:#05201f;--c1:#4cc9b8;--c2:#85b0f2;--c3:#f0977f;--c4:#c39be6;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.8 var(--body);direction:rtl}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--head);line-height:1.45;margin:0;text-wrap:balance}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-block:18px}
+.brand{font:800 20px var(--head);direction:ltr}.brand span{color:var(--accent)}
+nav{display:flex;gap:18px}nav a{color:var(--muted);text-decoration:none;font-weight:500}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:center;padding-block:40px 56px}
+h1{font-size:clamp(28px,5.5vw,48px);font-weight:800}
+.hero p{color:var(--muted);font-size:18px;max-width:48ch}
+.gem{width:100%;max-width:320px;justify-self:center}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;background:var(--accent);color:var(--on);border:1.5px solid var(--accent);border-radius:8px;padding:10px 20px;font:600 15px var(--body);text-decoration:none;text-align:center;cursor:pointer}
+.ghost{background:transparent;color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+section{padding-block:36px}h2{font-size:clamp(22px,3.5vw,30px);margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.course{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:8px}
+.course h3{color:var(--k);font-size:21px}.course p{margin:0}.course ul{margin:0 0 12px;padding-inline-start:20px;color:var(--muted);flex:1}.course li::marker{color:var(--k)}
+.course .btn{background:transparent;color:var(--k);border-color:var(--k)}
+ol{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;list-style:none;margin:0;padding:0;counter-reset:s}
+ol li{counter-increment:s;border-top:2px solid var(--line);padding-top:12px}ol li::before{content:counter(s);display:block;font:800 28px var(--head);color:var(--accent)}
+.contact{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:32px;text-align:center}
+.num{font:700 28px var(--head);direction:ltr;unicode-bidi:isolate;user-select:all;margin:0 0 16px}
+footer{color:var(--muted);padding-block:24px;text-align:center;font-size:14px}
+@media (max-width:720px){.hero,.grid,ol{grid-template-columns:1fr}.gem{max-width:200px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.hero{background:#14100f;color:#fff;border-radius:16px;overflow:hidden;gap:0;padding-block:0;grid-template-columns:1fr 1fr;margin-bottom:12px}
+.hero>div{padding:32px}.hero h1{font-size:clamp(26px,3.6vw,40px)}.hero p{color:#d9cfca}
+.hero .btn{background:#f08a3c;border-color:#f08a3c;color:#1c0f05}.hero .ghost{background:transparent;color:#fff;border-color:#8b7d75}
+.hero a:focus-visible{outline-color:#fff}
+.photo{display:block;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(to left,transparent,#000 18%);mask-image:linear-gradient(to left,transparent,#000 18%)}
+@media (max-width:720px){.hero{grid-template-columns:1fr}.photo{order:-1;height:auto;-webkit-mask-image:linear-gradient(to top,transparent,#000 18%);mask-image:linear-gradient(to top,transparent,#000 18%)}.hero>div{padding:8px 20px 28px}}
+</style>
+
+<style>
+.brand{text-decoration:none;font-weight:800} header{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+nav{display:flex;flex-wrap:wrap} nav a{text-decoration:none;padding:7px 10px;border-radius:8px}
+.page-hero{margin:28px 0 18px;padding:34px clamp(22px,4vw,44px);border-radius:22px;background:linear-gradient(120deg,#142b3a,#254b5d);color:white}
+.page-hero h1{color:#fff;margin:0 0 8px;font-size:clamp(27px,4vw,40px)} .page-hero p{color:#d2dce1;margin:0}
+.content-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(22px,4vw,38px);margin:22px 0;box-shadow:0 8px 25px rgba(20,43,58,.045)}
+.content-card h2,.content-card h3{margin-top:0}.content-card p{color:var(--muted)}
+footer{text-align:center} @media(max-width:720px){header{align-items:flex-start}nav{gap:5px}nav a{font-size:13px;padding:5px 7px}}
+</style>
+</head>
+<body><div class="wrap" dir="rtl"><header><a class="brand" href="index.html">GEMY <span>Academy</span></a><nav>
+<a href="index.html">الرئيسية</a><a href="courses.html">الكورسات</a><a href="about.html">من نحن</a><a href="contact.html">التواصل والاشتراك</a>
+</nav></header><div class="page-hero"><h1>من نحن</h1><p>GEMY Academy — تعلّم يطوّرك.</p></div>
+<section><div class="content-card"><h2>عن GEMY Academy</h2><p>GEMY Academy منصة تعليمية تهدف إلى تقديم محتوى تدريبي عملي يساعد الأفراد على تطوير مهاراتهم المهنية والشخصية.</p><p>نركز على مجالات المبيعات والإدارة والتسويق والتنمية البشرية والذاتية، من خلال شرح مبسّط وأمثلة قابلة للتطبيق في الحياة العملية.</p></div><div class="content-card"><h2>رسالتنا</h2><p>تسهيل الوصول إلى المعرفة والمهارات، وتحويل التعلّم إلى خطوات عملية تساعدك على التقدم في عملك وتطوير نفسك.</p></div><div class="content-card"><h2>مجالاتنا</h2><p>المبيعات • الإدارة • التسويق • التنمية البشرية والذاتية</p><a class="btn" href="courses.html">تصفح الكورسات</a></div></section><footer>© 2026 GEMY Academy</footer></div></body></html>
