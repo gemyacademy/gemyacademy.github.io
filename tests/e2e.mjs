@@ -173,7 +173,8 @@ await step('الفيديوهات القصيرة: إضافة ومعاينة ون�
   await owner.locator('#content-list tr', { hasText: 'فيديو يوتيوب تجريبي' }).getByRole('button', { name: 'نشر' }).click(); await toast(owner, 'اتنشر');
   await owner.fill('#f-title', 'فيديو تيك توك تجريبي'); await owner.fill('#f-url', 'https://www.tiktok.com/@gemy/video/7300000000000000001');
   await owner.selectOption('#f-status', 'published'); await owner.selectOption('#f-category', 'التسويق');
-  await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'اتنشر');
+  await owner.getByRole('button', { name: 'احفظ', exact: true }).click();
+  await owner.locator('#content-list tr', { hasText: 'فيديو تيك توك تجريبي' }).getByText('منشور').waitFor();
   let text = await cards(visitor, 'videos.html', '#videos-app');
   assert.ok(text.indexOf('فيديو يوتيوب تجريبي') < text.indexOf('فيديو تيك توك تجريبي') && text.indexOf('فيديو يوتيوب تجريبي') >= 0, text.slice(0, 200));
   await visitor.locator('#videos-app .filters button', { hasText: 'التسويق' }).click();
@@ -192,8 +193,8 @@ await step('المكتبة المجانية: مواد للزوار ومواد ل
   const add = async (title, kind, access, url) => {
     await owner.fill('#f-title', title); await owner.fill('#f-url', url); await owner.selectOption('#f-kind', kind);
     await owner.selectOption('#f-access', access); await owner.selectOption('#f-status', 'published');
-    await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'اتنشر');
-    await owner.locator('#content-list td', { hasText: title }).waitFor();
+    await owner.getByRole('button', { name: 'احفظ', exact: true }).click();
+    await owner.locator('#content-list tr', { hasText: title }).getByText('منشور').waitFor();
   };
   await add('دليل المبيعات PDF', 'pdf', 'public', 'https://drive.google.com/file/d/test-pdf/view');
   await add('شيت متابعة للأعضاء', 'excel', 'members', 'https://docs.google.com/spreadsheets/d/test-sheet');
@@ -203,7 +204,8 @@ await step('المكتبة المجانية: مواد للزوار ومواد ل
   await student.reload(); await student.locator('#member-library', { hasText: 'شيت متابعة للأعضاء' }).waitFor();
   assert.ok((await student.locator('#member-library').innerText()).includes('دليل المبيعات PDF'));
   await owner.locator('#content-list tr', { hasText: 'دليل المبيعات PDF' }).getByRole('button', { name: 'تعديل' }).click();
-  await owner.fill('#f-title', 'دليل المبيعات المحدّث'); await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'اتنشر');
+  await owner.fill('#f-title', 'دليل المبيعات المحدّث'); await owner.getByRole('button', { name: 'احفظ', exact: true }).click();
+  await owner.locator('#content-list td', { hasText: 'دليل المبيعات المحدّث' }).waitFor();
   text = await cards(visitor, 'free-library.html', '#library-app'); assert.ok(text.includes('دليل المبيعات المحدّث'));
   await owner.locator('#content-list tr', { hasText: 'دليل المبيعات المحدّث' }).getByRole('button', { name: 'حذف' }).click(); await toast(owner, 'اتحذف');
   text = await cards(visitor, 'free-library.html', '#library-app'); assert.ok(!text.includes('دليل المبيعات'));
