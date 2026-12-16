@@ -7,7 +7,8 @@ const checks = (name, options, chosen = []) => h('div', { class: 'checks', role:
 const picked = (box, name) => [...box.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
 const need = (permissions, courseIds) => {
   if (!permissions.length) throw new Error('اختار صلاحية واحدة على الأقل');
-  if (!courseIds.length) throw new Error('اختار كورس واحد على الأقل');
+  // الكورسات مطلوبة لكل الصلاحيات ما عدا إدارة الفيديوهات والمكتبة
+  if (!courseIds.length && permissions.some((p) => p !== 'manageContent')) throw new Error('اختار كورس واحد على الأقل للصلاحيات المرتبطة بالكورسات');
 };
 
 let open = null;

@@ -7,7 +7,7 @@ var SITE = 'https://gemyacademy.github.io';
 var RECEIPT_RESERVE = 30;   // رصيد محجوز لإيميلات القبول فلا يستهلكه نموذج التسجيل العام
 var BATCH = 20;
 var BACKUP_PATHS = ['users', 'registrations', 'courses', 'courseLinks', 'enrollments', 'payments',
-  'progress', 'certificates', 'counters', 'auditLogs', 'mail'];
+  'progress', 'certificates', 'counters', 'auditLogs', 'mail', 'videos', 'library'];
 
 /** يتأكد أن السكربت يقدر يقرأ قاعدة البيانات قبل تفعيل الإرسال. */
 function check() {

@@ -113,6 +113,28 @@ service cloud.firestore {
       allow update, delete: if false;  // السجل لا يُعدّل ولا يُمسح
     }
 
+    // المحتوى العام: الفيديوهات القصيرة والمكتبة المجانية. روابط خارجية فقط، والمخفي للإدارة بس.
+    function contentEditor() { return isOwner() || isSup('manageContent'); }
+    function validContent(kinds) {
+      return request.resource.data.keys().hasOnly(['title','description','category','url','thumbnail','kind','access','order','status','createdAt','updatedAt'])
+        && str(request.resource.data.title, 2, 120) && str(request.resource.data.description, 0, 600) && str(request.resource.data.category, 1, 40)
+        && str(request.resource.data.url, 12, 500) && request.resource.data.url.matches('^https://.+')
+        && str(request.resource.data.thumbnail, 0, 500) && (request.resource.data.thumbnail == '' || request.resource.data.thumbnail.matches('^https://.+'))
+        && request.resource.data.kind in kinds && request.resource.data.order is number
+        && request.resource.data.status in ['published', 'hidden'];
+    }
+    match /videos/{id} {
+      allow read: if resource.data.status == 'published' || contentEditor();
+      allow create, update: if contentEditor() && validContent(['youtube', 'tiktok', 'other']) && request.resource.data.access == 'public';
+      allow delete: if contentEditor();
+    }
+    match /library/{id} {
+      allow read: if (resource.data.status == 'published' && (resource.data.access == 'public' || enrolled('free'))) || contentEditor();
+      allow create, update: if contentEditor() && validContent(['video', 'pdf', 'excel', 'doc', 'link'])
+        && request.resource.data.access in ['public', 'members'];
+      allow delete: if contentEditor();
+    }
+
     match /mail/{id} {
       allow read, create: if isOwner();
     }

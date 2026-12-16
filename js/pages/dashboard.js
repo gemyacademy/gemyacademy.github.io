@@ -1,5 +1,6 @@
 import { auth, fa, fs, $, h, ref, col, all, one, session, button, notify, errorText, date, link, safeUrl, table } from '../app.js';
 import { COURSES } from '../admin-ops.js';
+import { libraryCard, browser, byOrder } from '../content.js';
 
 const { user, profile } = await session('any', 'login.html');
 if (profile.role === 'supervisor') { location.replace('admin/review.html'); await new Promise(() => {}); }
@@ -51,6 +52,16 @@ function showCertificate(c) {
   box.scrollIntoView();
 }
 
+/* مواد المكتبة المجانية (العامة + مواد الأعضاء) للعضو المعتمد في المكتبة */
+async function freeLibrary(enrollments) {
+  const member = enrollments.some((e) => e.courseId === 'free' && e.status === 'active');
+  const q = member ? fs.query(col('library'), fs.where('status', '==', 'published'))
+    : fs.query(col('library'), fs.where('status', '==', 'published'), fs.where('access', '==', 'public'));
+  const items = (await all(q).catch(() => [])).sort(byOrder);
+  if (!items.length) return null;
+  return h('section', { class: 'card', id: 'member-library' }, h('h2', {}, 'المكتبة المجانية'), browser(items, libraryCard, { search: true }));
+}
+
 function settings() {
   const input = (id, label, value, type = 'text') => h('div', { class: 'field' }, h('label', { for: id }, label), h('input', { id, type, value }));
   return h('section', { class: 'card' }, h('h2', {}, 'إعدادات الحساب'),
@@ -78,5 +89,6 @@ try {
     h('section', { class: 'card' }, h('h2', {}, profile.name),
       table(['رقم الطالب', 'البريد', 'الهاتف', 'تاريخ إنشاء الحساب'], [[h('bdi', {}, profile.studentNumber || '—'), h('bdi', {}, profile.email), h('bdi', {}, profile.phone), date(profile.createdAt)]])),
     ...(cards.length ? cards : [h('p', { class: 'card' }, 'مفيش اشتراكات مفعّلة على حسابك لسه.')]),
+    await freeLibrary(enrollments),
     settings());
 } catch (e) { console.error(e); $('app').textContent = errorText(e); }

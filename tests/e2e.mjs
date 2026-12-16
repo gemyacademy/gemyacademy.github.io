@@ -61,7 +61,7 @@ await step('إعداد حساب مالك تجريبي', async () => {
   assert.equal(r.status, 200);
 });
 await step('الزائر لا يدخل لوحات الإدارة ولا حساب الطالب', async () => {
-  for (const path of ['admin/index.html', 'admin/registrations.html', 'admin/accounts.html', 'admin/supervisors.html', 'admin/review.html', 'dashboard.html']) {
+  for (const path of ['admin/index.html', 'admin/registrations.html', 'admin/accounts.html', 'admin/supervisors.html', 'admin/review.html', 'admin/content.html', 'dashboard.html']) {
     await go(visitor, path); await visitor.waitForURL(/login\.html$/);
   }
 });
@@ -162,6 +162,52 @@ await step('المالك يصدر الشهادة والطالب يراها', asy
   await student.getByRole('button', { name: 'عرض الشهادة' }).click();
   await student.locator('.certificate', { hasText: 'CERT-GEMY-EN-0001' }).waitFor();
 });
+const cards = async (p, path, sel) => { await go(p, path); await p.locator(sel + ' .grid').waitFor(); return p.locator(sel + ' .grid').innerText(); };
+await step('الفيديوهات القصيرة: إضافة ومعاينة ونشر وترتيب وإخفاء', async () => {
+  await go(owner, 'admin/content.html'); await owner.locator('#content-form').waitFor();
+  await owner.fill('#f-title', 'فيديو يوتيوب تجريبي'); await owner.fill('#f-url', 'https://youtube.com/shorts/abcdefghijk');
+  await owner.getByRole('button', { name: 'معاينة' }).click();
+  await owner.locator('#preview .video img[src*="i.ytimg.com/vi/abcdefghijk"]').waitFor();
+  await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'مسودة');
+  assert.ok(!(await cards(visitor, 'videos.html', '#videos-app')).includes('فيديو يوتيوب تجريبي'), 'draft visible to visitors');
+  await owner.locator('#content-list tr', { hasText: 'فيديو يوتيوب تجريبي' }).getByRole('button', { name: 'نشر' }).click(); await toast(owner, 'اتنشر');
+  await owner.fill('#f-title', 'فيديو تيك توك تجريبي'); await owner.fill('#f-url', 'https://www.tiktok.com/@gemy/video/7300000000000000001');
+  await owner.selectOption('#f-status', 'published'); await owner.selectOption('#f-category', 'التسويق');
+  await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'اتنشر');
+  let text = await cards(visitor, 'videos.html', '#videos-app');
+  assert.ok(text.indexOf('فيديو يوتيوب تجريبي') < text.indexOf('فيديو تيك توك تجريبي') && text.indexOf('فيديو يوتيوب تجريبي') >= 0, text.slice(0, 200));
+  await visitor.locator('#videos-app .filters button', { hasText: 'التسويق' }).click();
+  assert.equal(await visitor.locator('#videos-app [data-video]').count(), 1);
+  await owner.locator('#content-list tr', { hasText: 'فيديو يوتيوب تجريبي' }).getByRole('button', { name: '↓' }).click();
+  await owner.locator('#content-list tbody tr').first().filter({ hasText: 'فيديو تيك توك تجريبي' }).waitFor();
+  text = await cards(visitor, 'videos.html', '#videos-app');
+  assert.ok(text.indexOf('فيديو تيك توك تجريبي') < text.indexOf('فيديو يوتيوب تجريبي'), 'order not applied');
+  await visitor.locator('[data-video]', { hasText: 'فيديو يوتيوب تجريبي' }).getByRole('button', { name: 'تشغيل هنا' }).click();
+  await visitor.locator('[data-video] iframe[src*="youtube-nocookie.com/embed/abcdefghijk"]').waitFor();
+  await owner.locator('#content-list tr', { hasText: 'فيديو تيك توك تجريبي' }).getByRole('button', { name: 'إخفاء' }).click(); await toast(owner, 'اتخفى');
+  assert.ok(!(await cards(visitor, 'videos.html', '#videos-app')).includes('فيديو تيك توك تجريبي'));
+});
+await step('المكتبة المجانية: مواد للزوار ومواد للأعضاء وبحث وتعديل وحذف', async () => {
+  await go(owner, 'admin/content.html'); await owner.getByRole('tab', { name: 'المكتبة المجانية' }).click(); await owner.locator('#f-kind').waitFor();
+  const add = async (title, kind, access, url) => {
+    await owner.fill('#f-title', title); await owner.fill('#f-url', url); await owner.selectOption('#f-kind', kind);
+    await owner.selectOption('#f-access', access); await owner.selectOption('#f-status', 'published');
+    await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'اتنشر');
+    await owner.locator('#content-list td', { hasText: title }).waitFor();
+  };
+  await add('دليل المبيعات PDF', 'pdf', 'public', 'https://drive.google.com/file/d/test-pdf/view');
+  await add('شيت متابعة للأعضاء', 'excel', 'members', 'https://docs.google.com/spreadsheets/d/test-sheet');
+  let text = await cards(visitor, 'free-library.html', '#library-app');
+  assert.ok(text.includes('دليل المبيعات PDF') && !text.includes('شيت متابعة للأعضاء'), text.slice(0, 200));
+  await visitor.fill('#library-app input[type=search]', 'غير موجود'); await visitor.getByText('مفيش نتايج مطابقة').waitFor();
+  await student.reload(); await student.locator('#member-library', { hasText: 'شيت متابعة للأعضاء' }).waitFor();
+  assert.ok((await student.locator('#member-library').innerText()).includes('دليل المبيعات PDF'));
+  await owner.locator('#content-list tr', { hasText: 'دليل المبيعات PDF' }).getByRole('button', { name: 'تعديل' }).click();
+  await owner.fill('#f-title', 'دليل المبيعات المحدّث'); await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'اتنشر');
+  text = await cards(visitor, 'free-library.html', '#library-app'); assert.ok(text.includes('دليل المبيعات المحدّث'));
+  await owner.locator('#content-list tr', { hasText: 'دليل المبيعات المحدّث' }).getByRole('button', { name: 'حذف' }).click(); await toast(owner, 'اتحذف');
+  text = await cards(visitor, 'free-library.html', '#library-app'); assert.ok(!text.includes('دليل المبيعات'));
+});
 await step('تغيير كلمة المرور وبيانات الحساب', async () => {
   await student.fill('#set-name', 'طالب بعد التعديل'); await student.getByRole('button', { name: 'احفظ البيانات' }).click(); await toast(student, 'اتحفظت');
   await student.fill('#old-pass', PASS); await student.fill('#new-pass', PASS + 'x'); await student.getByRole('button', { name: 'غيّر كلمة المرور' }).click(); await toast(student, 'اتغيرت');
@@ -176,11 +222,11 @@ await step('لا تظهر صفحات خاصة بعرض أفقي زائد على 
   const phone = await tab(360);
   const wide = [];
   const measure = async (p, path) => { const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 361) wide.push(path + ' ' + w); };
-  for (const path of ['index.html', 'register.html', 'login.html', 'reset.html', 'free-library.html', 'admin/login.html']) { await go(phone, path); await measure(phone, path); }
+  for (const path of ['index.html', 'register.html', 'login.html', 'reset.html', 'free-library.html', 'videos.html', 'admin/login.html']) { await go(phone, path); await measure(phone, path); }
   await login(phone, A, PASS + 'x'); await phone.waitForURL(/dashboard\.html$/); await phone.locator('[data-course="sales"]').waitFor();
   await measure(phone, 'dashboard'); await phone.screenshot({ path: 'shots/dashboard-360.png', fullPage: true });
   await login(phone, 'owner@example.test', PASS, 'admin/login.html'); await phone.waitForURL(/admin\/index\.html$/);
-  for (const path of ['index', 'registrations', 'accounts', 'students', 'courses', 'enrollments', 'audit', 'supervisors']) {
+  for (const path of ['index', 'registrations', 'accounts', 'students', 'courses', 'enrollments', 'content', 'audit', 'supervisors']) {
     await go(phone, `admin/${path}.html`); await phone.waitForLoadState('networkidle').catch(() => {}); await new Promise((r) => setTimeout(r, 700));
     await measure(phone, 'admin/' + path); await phone.screenshot({ path: `shots/admin-${path}-360.png`, fullPage: true });
   }

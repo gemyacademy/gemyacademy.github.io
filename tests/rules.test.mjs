@@ -30,6 +30,15 @@ before(async () => {
     await put('enrollments/off__sales', { uid: 'off', courseId: 'sales', status: 'active' });
     await put('registrations/x@example.test__marketing', reg({ email: 'x@example.test', courseId: 'marketing', createdAt: new Date() }));
     await put('certificates/b__marketing', { uid: 'b' });
+    await put('users/m', { role: 'student', status: 'active', name: 'عضو مجاني', phone: '', enrolledCourses: ['free'] });
+    await put('enrollments/m__free', { uid: 'm', courseId: 'free', status: 'active' });
+    await put('users/editor', { role: 'supervisor', status: 'active', name: 'محرر', phone: '', permissions: ['manageContent'], courseIds: [] });
+    const item = (o) => ({ title: 'عنصر', description: '', category: 'المبيعات', url: 'https://example.test/x', thumbnail: '', order: 1, createdAt: new Date(), updatedAt: new Date(), ...o });
+    await put('videos/pub', item({ kind: 'youtube', access: 'public', status: 'published' }));
+    await put('videos/draft', item({ kind: 'youtube', access: 'public', status: 'hidden' }));
+    await put('library/pub', item({ kind: 'pdf', access: 'public', status: 'published' }));
+    await put('library/members', item({ kind: 'excel', access: 'members', status: 'published' }));
+    await put('library/hidden', item({ kind: 'link', access: 'public', status: 'hidden' }));
   });
 });
 after(() => env.cleanup());
@@ -126,4 +135,25 @@ test('المالك يدير، وسجل العمليات لا يُعدّل ولا
   await no(deleteDoc(doc(o, 'auditLogs/1')));
   await no(deleteDoc(doc(o, R)));
   await no(deleteDoc(doc(o, 'users/a')));
+});
+
+test('المحتوى العام: الزائر يشوف المنشور بس، والأعضاء المجانيين يشوفوا مواد الأعضاء، والتعديل للمحررين', async () => {
+  const v = anon(), a = as('a'), m = as('m'), e = as('editor'), sup = as('sup');
+  const pub = (c) => query(collection(c, 'videos'), where('status', '==', 'published'));
+  const lib = (c, access) => query(collection(c, 'library'), where('status', '==', 'published'), ...(access ? [where('access', '==', access)] : []));
+  await ok(getDocs(pub(v))); await ok(getDoc(doc(v, 'videos/pub')));
+  await no(getDoc(doc(v, 'videos/draft'))); await no(getDocs(collection(v, 'videos')));
+  await ok(getDocs(lib(v, 'public'))); await no(getDocs(lib(v))); await no(getDoc(doc(v, 'library/members'))); await no(getDoc(doc(v, 'library/hidden')));
+  await no(getDocs(lib(a))); await ok(getDocs(lib(a, 'public')));
+  await ok(getDocs(lib(m))); await ok(getDoc(doc(m, 'library/members'))); await no(getDoc(doc(m, 'library/hidden')));
+  const good = { title: 'فيديو', description: '', category: 'المبيعات', url: 'https://youtube.com/shorts/abcdefghijk', thumbnail: '', kind: 'youtube', access: 'public', order: 2, status: 'hidden', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  for (const c of [v, a, m, sup]) await no(setDoc(doc(c, 'videos/new'), good));
+  await ok(setDoc(doc(e, 'videos/new'), good)); await ok(setDoc(doc(as('owner'), 'videos/new2'), good));
+  await no(setDoc(doc(e, 'videos/bad'), { ...good, url: 'javascript:alert(1)' }));
+  await no(setDoc(doc(e, 'videos/bad'), { ...good, access: 'members' }));
+  await no(setDoc(doc(e, 'videos/bad'), { ...good, secret: 'x' }));
+  await ok(setDoc(doc(e, 'library/new'), { ...good, kind: 'pdf', access: 'members' }));
+  await no(setDoc(doc(e, 'library/bad'), { ...good, kind: 'exe' }));
+  await no(deleteDoc(doc(a, 'library/pub'))); await ok(deleteDoc(doc(e, 'library/new')));
+  await ok(getDocs(collection(e, 'videos')));
 });

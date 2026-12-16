@@ -82,7 +82,9 @@ async function draw() {
       h('p', {}, 'صلاحياتك: ', [...perms].map((p) => PERMS[p] || p).join('، ') || '—'),
       h('p', {}, 'كورساتك: ', mine.map((c) => names[c] || c).join('، ') || '—'));
     const parts = [head];
-    if (!mine.length) parts.push(h('p', { class: 'card' }, 'لسه مفيش كورسات محددة لك. كلم المالك.'));
+    if (perms.has('manageContent')) parts.push(h('section', { class: 'card', id: 'sup-site-content' }, h('h2', {}, 'الفيديوهات القصيرة والمكتبة المجانية'),
+      h('p', {}, 'إضافة وتعديل وترتيب ونشر محتوى الموقع العام.'), h('a', { class: 'btn', href: 'content.html' }, 'إدارة المحتوى')));
+    if (!mine.length) { if (!perms.has('manageContent')) parts.push(h('p', { class: 'card' }, 'لسه مفيش كورسات محددة لك. كلم المالك.')); }
     else {
       if (perms.has('reviewRegistrations')) parts.push(await registrations(names));
       if (perms.has('manageStudents') || perms.has('manageSubscriptions')) parts.push(await students(names));
