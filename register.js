@@ -98,6 +98,39 @@
     busy = true;
     send.disabled = true;
     send.textContent = 'جارٍ إرسال طلبك...';
+    if (window.GEMY_FIREBASE) { sendToDatabase(body); return; }
+    sendLegacy(body);
+  });
+
+  function done() {
+    busy = false;
+    send.disabled = false;
+    send.textContent = 'إرسال طلب الاشتراك';
+  }
+
+  // النظام الجديد: Firestore هو المصدر الأساسي، ونسخة للشيت القديم لحين التأكد من نجاح الإطلاق
+  function sendToDatabase(body) {
+    var paid = el('type').value === PAID;
+    var value = function (id) { return el(id).value.trim(); };
+    var values = {
+      fullName: value('name'), email: value('email').toLowerCase(), phone: latinDigits(value('phone')).replace(/[\s()-]/g, ''),
+      type: paid ? 'paid' : 'free', courseId: el('course').selectedOptions[0].getAttribute('data-id'), courseName: value('course'),
+      paymentMethod: paid ? value('method') : '', senderName: paid ? value('sender') : '', transferRef: paid ? value('ref') : '',
+      notes: value('notes')
+    };
+    import('./js/register-store.js').then(function (store) { return store.save(values); }).then(function (state) {
+      lastSent = body;
+      if (state === 'duplicate') {
+        show('طلبك مسجل قبل كده', 'فيه طلب بنفس البيانات عندنا. لو محتاج تعديل أو متابعة كلمنا على واتساب.');
+      } else {
+        if (!window.GEMY_FIREBASE.emulator) fetch(URL_EXEC, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).catch(function () {});
+        show('طلبك وصل', 'البيانات اتسجلت، وطلبك دلوقتي في انتظار مراجعة الإدارة. روابط الوصول بتتبعت بعد الموافقة فقط.');
+      }
+      done();
+    }).catch(function () { sendLegacy(body); });
+  }
+
+  function sendLegacy(body) {
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 30000);
 
@@ -124,11 +157,9 @@
       show('ما قدرناش نتأكد من إرسال الطلب', 'ممكن الاتصال يكون اتقطع. قبل ما تبعت تاني، اسألنا على واتساب علشان الطلب ما يتكررش. بياناتك لسه موجودة في النموذج.');
     }).then(function () {
       clearTimeout(timer);
-      busy = false;
-      send.disabled = false;
-      send.textContent = 'إرسال طلب الاشتراك';
+      done();
     });
-  });
+  }
 
   el('again').addEventListener('click', function () {
     result.hidden = true;

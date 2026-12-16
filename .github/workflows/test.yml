@@ -23,3 +23,12 @@ jobs:
           npx firebase emulators:exec --config ../firebase.json --only firestore --project demo-gemy "node --test --test-reporter=tap rules.test.mjs" 2>&1 | tee rules.log || {
             grep -E "^ *(not ok|# (pass|fail))|error:|Error" rules.log | head -30 | tr '\n' '~' | sed 's/~/%0A/g' | sed 's/^/::error title=rules::/'; exit 1; }
           echo "::notice title=rules::$(grep -E '^# (pass|fail)' rules.log | tr '\n' ' ')"
+      - name: Install browser
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
+      - name: End to end tests
+        working-directory: tests
+        run: npx firebase emulators:exec --config ../firebase.json --only auth,firestore --project demo-gemy "node e2e.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: tests/shots, if-no-files-found: ignore }
