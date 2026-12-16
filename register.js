@@ -144,6 +144,9 @@
   Array.prototype.forEach.call(el('course').options, function (o) {
     if (wanted && o.getAttribute('data-id') === wanted) o.selected = true;
   });
+  var kind = new URLSearchParams(location.search).get('type');
+  if (kind === 'free') el('type').value = FREE;
+  if (kind === 'paid') el('type').value = PAID;
   syncType();
   send.disabled = false;
 })();
