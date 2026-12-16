@@ -1,36 +1,52 @@
-# إعداد GEMY Academy (مجاني بالكامل، من غير بطاقة دفع)
+# إعداد GEMY Academy وإطلاقه
 
-اعمل الخطوات أولًا على مشروع تجريبي `gemy-academy-test`، وبعد نجاح الاختبار كررها لمشروع الإنتاج.
+مجاني بالكامل. **لو أي شاشة طلبت بطاقة دفع أو Upgrade، اقفلها ومتكملش.**
+المطلوب: كمبيوتر وحساب Google اللي هيملك المشروع. إيميل الحساب ده هو إيميل دخول المالك.
 
-## 1. Firebase
-1. من console.firebase.google.com أنشئ مشروعًا. Google Analytics مقفول، وخطة Spark.
-2. Authentication > Sign-in method: فعّل Email/Password فقط.
-3. Authentication > Settings > Authorized domains: أضف `gemyacademy.github.io`.
-4. Firestore Database: إنشاء بوضع Production في منطقة أوروبية (لا يمكن تغيير المنطقة لاحقًا).
-5. Firestore > Rules: الصق محتوى `firestore.rules` ثم Publish.
-6. Project settings > Your apps > Web: انسخ `firebaseConfig` وضعه في `js/firebase-config.js` بدل `null`.
-   هذه معرّفات عامة وليست أسرارًا. **مشروع الإنتاج فقط** هو الذي يدخل فرع `main`.
+## الخطوة 1: المشروع التجريبي (أمر واحد)
+1. افتح https://shell.cloud.google.com ووافق لو طلب التفويض.
+2. الصق واضغط Enter:
 
-## 2. حساب المالك (مرة واحدة، من لوحة Firebase فقط)
-1. Authentication > Users > Add user: بريدك وكلمة مرور قوية.
-2. انسخ الـ UID.
-3. Firestore: أنشئ `users/{UID}` بالحقول النصية: `name`، `email` (بحروف صغيرة)، `role` = `owner`، `status` = `active`.
-4. ادخل من `admin/login.html` ثم أضف الكورسات الأساسية من صفحة الكورسات.
+```
+git clone -b phase-2-to-7-app https://github.com/gemyacademy/gemyacademy.github.io gemy && cd gemy && node scripts/firebase-setup.mjs test
+```
 
-## 3. الإيميلات والنسخ الاحتياطي (مشروع Apps Script جديد)
-لا تعدّل سكربت التسجيل القديم.
-1. من script.google.com أنشئ مشروعًا جديدًا بنفس حساب Google المالك لمشروع Firebase.
-2. Project Settings: فعّل Show `appsscript.json`.
-3. الصق `apps-script/Mailer.gs` و `apps-script/appsscript.json`.
-4. Script properties: أضف `PROJECT_ID` = معرّف مشروع Firebase.
-5. شغّل `install` مرة واحدة ووافق على الصلاحيات.
+3. السكربت ممكن يقف مرتين ويقولك تعمل ضغطة في لوحة Firebase (إضافة Firebase للمشروع، وتفعيل Email/Password). اعمل اللي مكتوب وارجع اضغط Enter.
+4. في الآخر ابعت لـ Claude آخر سطر (بيبدأ بـ `{"env"`). مفيهوش أسرار.
 
-الحدود المجانية: حوالي 100 مستلم يوميًا لـ Apps Script، و150 رسالة استعادة كلمة مرور يوميًا في Firebase Spark.
+السكربت بيعمل: المشروع، وقاعدة البيانات في أوروبا، وقواعد الأمان، والدخول بالإيميل، وحساب المالك (كلمة المرور إنت اللي بتعينها من الإيميل)، وفحص أمان حي بيانات وهمية بيمسحها.
 
-## 4. الاستعادة
-من محرر Apps Script نفّذ `restoreMissing('<معرّف ملف GEMY_backup_...json>')` من دالة مؤقتة.
-تستعيد السجلات المفقودة فقط ولا تكتب فوق الموجود. حسابات Authentication لا تدخل في هذه النسخة.
+**لازم النتيجة تكون 0 فشل.** لو فيه فشل، متكملش.
 
-## 5. الرجوع عن الإطلاق
-اجعل `window.GEMY_FIREBASE = null` في `js/firebase-config.js` فيعود التسجيل للنظام القديم.
-صفحات الدخول والإدارة تتوقف. طلبات Firestore تبقى محفوظة.
+## الخطوة 2: تجربة المشروع التجريبي
+في نفس نافذة Cloud Shell: `python3 -m http.server 8080` وافتح رابط المعاينة اللي السكربت طبعه.
+ادخل من `admin/login.html`، وأضف الكورسات الأساسية، وسجّل طلبًا تجريبيًا، واقبله.
+
+## الخطوة 3: المشروع الحقيقي
+```
+cd ~/gemy && git checkout js/firebase-config.js && git pull && node scripts/firebase-setup.mjs prod
+```
+ابعت السطر الأخير لـ Claude. هو بيضيف الإعدادات، وينشر، ويتحقق من الموقع.
+
+## الخطوة 4: الإيميلات والنسخ الاحتياطي (للمشروع الحقيقي)
+مشروع Apps Script **جديد**. سكربت التسجيل القديم ميتلمسش.
+1. افتح https://script.google.com ثم New project.
+2. من Project Settings فعّل "Show appsscript.json".
+3. انسخ محتوى `apps-script/Mailer.gs` و`apps-script/appsscript.json` من GitHub والصقهم.
+4. من Script properties أضف `PROJECT_ID` بقيمة معرّف المشروع اللي ظهر في الخطوة 3.
+5. شغّل `check` ووافق على الصلاحيات، وبعد ما تنجح شغّل `install`.
+
+لو `check` طلعت خطأ 403، ابعت نص الخطأ لـ Claude.
+الحدود المجانية: حوالي 100 مستلم يوميًا من Apps Script، و150 رسالة استعادة كلمة مرور يوميًا من Firebase.
+
+## الاستعادة من نسخة احتياطية
+- من لوحة المالك: "استرجاع من ملف".
+- أو من Apps Script: `restoreMissing('<معرّف ملف GEMY_backup_...json>')`، وبتستعيد المفقود بس.
+- حسابات الدخول (Authentication) مش داخلة في النسخ.
+
+## الرجوع عن الإطلاق
+خلي `window.GEMY_FIREBASE = null` في `js/firebase-config.js` فيرجع التسجيل للنظام القديم.
+صفحات الدخول والإدارة هتقف، والبيانات تفضل محفوظة.
+
+## إضافة الفيديوهات القصيرة
+ضيف عنصر في `data/videos.js` (الشرح والأقسام مكتوبين أول الملف). الملف عام، فمتحطش فيه روابط الكورسات.

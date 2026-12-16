@@ -9,7 +9,14 @@ var BATCH = 20;
 var BACKUP_PATHS = ['users', 'registrations', 'courses', 'courseLinks', 'enrollments', 'payments',
   'progress', 'certificates', 'counters', 'auditLogs', 'mail'];
 
+/** يتأكد أن السكربت يقدر يقرأ قاعدة البيانات قبل تفعيل الإرسال. */
+function check() {
+  find_('mail', 'status', { stringValue: 'pending' }, 1);
+  console.log('الاتصال بقاعدة البيانات سليم. رصيد الإيميل اليوم: ' + MailApp.getRemainingDailyQuota());
+}
+
 function install() {
+  check();
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('processQueue').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(3).create();
@@ -24,7 +31,8 @@ function root_() {
 function api_(method, path, body) {
   var res = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + path, {
     method: method, contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
+      'x-goog-user-project': PropertiesService.getScriptProperties().getProperty('PROJECT_ID') },
     payload: body ? JSON.stringify(body) : undefined
   });
   var code = res.getResponseCode();
