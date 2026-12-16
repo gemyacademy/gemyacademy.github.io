@@ -127,6 +127,7 @@ tbody tr:last-child td{border-bottom:0}
 td .btn,.row .btn{min-height:36px;padding:2px 12px;font-size:.85rem}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .row>input,.row>select{flex:1 1 180px;width:auto}
+.row>*,input[type=file]{min-width:0;max-width:100%}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:24px}
 .stats .card{padding:14px}
 .stats b{display:block;font:800 1.7rem var(--head);color:var(--accent)}

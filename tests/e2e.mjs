@@ -23,7 +23,7 @@ async function tab(width = 1280) {
   page.on('dialog', (d) => d.accept());
   page.on('pageerror', (e) => problems.push(page.url() + ' ' + e.message));
   page.setDefaultTimeout(20000);
-  await page.goto(BASE + '/index.html?emu=1');
+  await page.goto(BASE + '/login.html?emu=1');
   return page;
 }
 const go = (p, path) => p.goto(BASE + '/' + path);
