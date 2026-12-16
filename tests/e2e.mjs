@@ -33,7 +33,7 @@ async function step(name, fn) {
   try { await fn(); passed.push(name); console.log('ok - ' + name); }
   catch (e) {
     console.log(`::error title=e2e step failed::${name} | ${String(e.message).replace(/\n/g, ' ').slice(0, 900)} | page errors: ${problems.join(' ; ').slice(0, 500)} | passed: ${passed.length}`);
-    for (const c of browser.contexts()) for (const p of c.pages()) console.log('::warning title=open page::' + p.url() + ' | ' + (await p.locator('main').innerText().catch(() => '')).replace(/\n/g, ' ').slice(0, 300));
+    for (const c of browser.contexts()) for (const p of c.pages()) console.log('::warning title=open page::' + p.url() + ' | toast: ' + (await p.locator('#toast').innerText({ timeout: 500 }).catch(() => '-')) + ' | ' + (await p.locator('main').innerText().catch(() => '')).replace(/\n/g, ' ').slice(0, 300));
     await browser.close(); server.kill(); process.exit(1);
   }
 }
