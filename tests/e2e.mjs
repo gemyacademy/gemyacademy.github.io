@@ -61,7 +61,7 @@ await step('إعداد حساب مالك تجريبي', async () => {
   assert.equal(r.status, 200);
 });
 await step('الزائر لا يدخل لوحات الإدارة ولا حساب الطالب', async () => {
-  for (const path of ['admin/index.html', 'admin/registrations.html', 'admin/accounts.html', 'admin/supervisors.html', 'dashboard.html']) {
+  for (const path of ['admin/index.html', 'admin/registrations.html', 'admin/accounts.html', 'admin/supervisors.html', 'admin/review.html', 'dashboard.html']) {
     await go(visitor, path); await visitor.waitForURL(/login\.html$/);
   }
 });
@@ -198,9 +198,61 @@ await step('حساب يدوي من صفحة الحسابات', async () => {
   await owner.getByRole('button', { name: 'أنشئ الحساب' }).click(); await toast(owner, 'GEMY-ST-0003');
   await owner.locator('tr', { hasText: 'manual@example.test' }).getByText('بدون طلب').waitFor();
 });
+const SUP = 'supervisor@example.test';
+const sup = await tab();
+await step('المالك يضيف مشرفًا بصلاحيات وكورسات محددة', async () => {
+  await go(owner, 'admin/supervisors.html');
+  await owner.fill('#s-name', 'مشرف تجريبي'); await owner.fill('#s-email', SUP);
+  const form = owner.locator('#add-supervisor');
+  await form.locator('input[name="n-perm"][value="reviewRegistrations"]').check();
+  await form.locator('input[name="n-perm"][value="manageStudents"]').check();
+  await form.locator('input[name="n-course"][value="sales"]').check();
+  await owner.getByRole('button', { name: 'أضف المشرف' }).click(); await toast(owner, 'اتضاف المشرف');
+  await owner.locator('tr', { hasText: SUP }).getByText('مراجعة الطلبات').waitFor();
+  const s = (await docs('users')).find((u) => u.email === SUP);
+  assert.equal(s.role, 'supervisor');
+  const code = (await oob()).find((c) => c.email === SUP && c.requestType === 'PASSWORD_RESET');
+  assert.ok(code, 'no supervisor reset code');
+  await post(AUTH + '/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=demo-key', { oobCode: code.oobCode, newPassword: PASS });
+});
+await step('المشرف يدخل لمساحته ومايدخلش لوحة المالك', async () => {
+  await login(sup, SUP, PASS); await sup.waitForURL(/admin\/review\.html$/);
+  await go(sup, 'admin/registrations.html'); await sup.waitForURL(/admin\/login\.html$/);
+  await login(sup, SUP, PASS, 'admin/login.html'); await sup.waitForURL(/admin\/review\.html$/);
+  await sup.locator('#sup-registrations').waitFor();
+  assert.equal(await sup.locator('#sup-content').count(), 0);
+});
+await step('المشرف يشوف طلبات وطلاب كورساته بس ويراجع من غير قبول', async () => {
+  assert.equal(await register(visitor, { name: 'طالب تجريبي د', email: 'student.d@example.test', type: 'paid' }), 'طلبك وصل');
+  assert.equal(await register(visitor, { name: 'طالب تجريبي هـ', email: 'student.e@example.test', type: 'paid', course: 'التسويق' }), 'طلبك وصل');
+  await sup.reload(); await sup.locator('#sup-registrations').waitFor();
+  const list = await sup.locator('#sup-registrations #list').innerText();
+  assert.ok(list.includes('student.d@example.test') && !list.includes('student.e@example.test') && !list.includes(B), list.slice(0, 300));
+  const students = await sup.locator('#sup-students').innerText();
+  assert.ok(students.includes('GEMY-EN-0001') && !students.includes('GEMY-EN-0003'), students.slice(0, 300));
+  await sup.locator('#list tr', { hasText: 'student.d@example.test' }).getByRole('button', { name: 'تفاصيل' }).click();
+  assert.equal(await sup.locator('#detail').getByRole('button', { name: 'قبول وتفعيل' }).count(), 0);
+  await sup.locator('#detail').getByRole('button', { name: 'قيد المراجعة', exact: true }).click(); await toast(sup, 'قيد المراجعة');
+  const d = (await docs('registrations')).find((r) => r.email === 'student.d@example.test');
+  const s = (await docs('users')).find((u) => u.email === SUP);
+  assert.equal(d.status, 'reviewing'); assert.equal(d.reviewedBy, s.id);
+});
+await step('المالك يعدّل صلاحيات المشرف ثم يوقفه', async () => {
+  await go(owner, 'admin/supervisors.html');
+  await owner.locator('tr', { hasText: SUP }).getByRole('button', { name: 'تعديل' }).click();
+  await owner.locator('#editor input[name="e-perm"][value="manageCourses"]').check();
+  await owner.getByRole('button', { name: 'احفظ الصلاحيات' }).click(); await toast(owner, 'اتحفظت الصلاحيات');
+  await sup.reload(); await sup.locator('#sup-content').waitFor();
+  await sup.fill('#n-title', 'درس من المشرف'); await sup.fill('#n-url', 'https://example.test/sup');
+  await sup.getByRole('button', { name: 'أضف الدرس' }).click(); await sup.locator('td', { hasText: 'درس من المشرف' }).waitFor();
+  await go(owner, 'admin/supervisors.html');
+  await owner.locator('tr', { hasText: SUP }).getByRole('button', { name: 'إيقاف' }).click(); await toast(owner, 'تم');
+  await sup.reload(); await sup.waitForURL(/admin\/login\.html$/);
+});
 await step('سجل العمليات يعرض ما تم', async () => {
   await go(owner, 'admin/audit.html');
-  await owner.getByText('registration.approved').first().waitFor(); await owner.getByText('account.disabled').waitFor();
+  await owner.getByText('registration.approved').first().waitFor(); await owner.getByText('account.disabled').first().waitFor();
+  await owner.getByText('supervisor.create').waitFor();
 });
 await step('نسخة احتياطية ثم استرجاعها', async () => {
   await go(owner, 'admin/index.html');

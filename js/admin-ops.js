@@ -99,4 +99,21 @@ export async function setEnrollmentStatus(enrollment, status) {
   await fs.updateDoc(ref('enrollments', enrollment.id), { status });
   await audit('enrollment.' + status, enrollment.id);
 }
+
+/* المشرفين: حساب دخول + صلاحيات وكورسات محددة. القواعد تمنع المشرف من القبول والمدفوعات وإنشاء الحسابات. */
+export const PERMS = { reviewRegistrations: 'مراجعة الطلبات', manageStudents: 'متابعة الطلاب', manageSubscriptions: 'متابعة الاشتراكات', manageCourses: 'إدارة محتوى الكورسات' };
+export async function addSupervisor({ name, email, phone, permissions, courseIds }) {
+  email = email.trim().toLowerCase();
+  if (await findUser(email)) throw new Error('البريد ده عليه حساب بالفعل');
+  const uid = await createLogin(email);
+  await fs.setDoc(ref('users', uid), { name, email, phone, role: 'supervisor', status: 'active', permissions, courseIds,
+    createdAt: fs.serverTimestamp(), lastLoginAt: null });
+  await audit('supervisor.create', uid, email + ' | ' + permissions.join(',') + ' | ' + courseIds.join(','));
+  await sendSetup(email);
+  return uid;
+}
+export async function updateSupervisor(user, { permissions, courseIds }) {
+  await fs.updateDoc(ref('users', user.id), { permissions, courseIds });
+  await audit('supervisor.update', user.id, permissions.join(',') + ' | ' + courseIds.join(','));
+}
 export { findUser, one };

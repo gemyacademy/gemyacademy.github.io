@@ -2,6 +2,7 @@ import { auth, fa, fs, $, h, ref, col, all, one, session, button, notify, errorT
 import { COURSES } from '../admin-ops.js';
 
 const { user, profile } = await session('any', 'login.html');
+if (profile.role === 'supervisor') { location.replace('admin/review.html'); await new Promise(() => {}); }
 const STATE = { active: 'مفعّل', suspended: 'موقوف' };
 
 async function courseCard(en) {

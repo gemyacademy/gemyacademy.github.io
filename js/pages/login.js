@@ -8,13 +8,16 @@ export function loginForm(role, target) {
     try {
       const { user } = await fa.signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value);
       const profile = await one(ref('users', user.uid));
-      const ok = profile && profile.status === 'active' && (role === 'any' || profile.role === role);
+      // صفحة دخول الإدارة للمالك والمشرفين؛ صفحة الأعضاء للجميع وكل واحد بيتحول لمساحته
+      const admin = role === 'owner';
+      const ok = profile && profile.status === 'active' && (role === 'any' || profile.role === role || (admin && profile.role === 'supervisor'));
       if (!ok) {
         await fa.signOut(auth);
-        $('error').textContent = role === 'owner' ? 'الصفحة دي للمالك فقط' : 'الحساب مش مفعّل. كلم إدارة الأكاديمية.';
+        $('error').textContent = admin && profile?.status === 'active' ? 'الصفحة دي للإدارة والمشرفين فقط' : 'الحساب مش مفعّل. كلم إدارة الأكاديمية.';
       } else {
         await fs.updateDoc(ref('users', user.uid), { lastLoginAt: fs.serverTimestamp() });
-        location.href = profile.role === 'owner' ? (role === 'owner' ? 'index.html' : 'admin/index.html') : target;
+        location.href = profile.role === 'owner' ? (admin ? 'index.html' : 'admin/index.html')
+          : profile.role === 'supervisor' ? (admin ? 'review.html' : 'admin/review.html') : target;
       }
     } catch (e) { $('error').textContent = errorText(e); }
     btn.disabled = false;
