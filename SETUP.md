@@ -29,7 +29,7 @@ git clone -b phase-2-to-7-app https://github.com/gemyacademy/gemyacademy.github.
 ```
 cd ~/gemy && git checkout js/firebase-config.js && git pull && node scripts/firebase-setup.mjs prod
 ```
-ابعت السطر الأخير لـ Claude. هو بيضيف الإعدادات، وينشر، ويتحقق من الموقع.
+ابعت السطر الأخير لـ Claude. هو بيحط الإعدادات في `GEMY_PROD` داخل `js/firebase-config.js` (الموقع الرسمي بس هو اللي بيستخدمها)، وينشر، ويتحقق من الموقع.
 
 ## الخطوة 4: الإيميلات والنسخ الاحتياطي (للمشروع الحقيقي)
 مشروع Apps Script **جديد**. سكربت التسجيل القديم ميتلمسش.
