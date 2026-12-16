@@ -90,7 +90,8 @@ service cloud.firestore {
       allow read: if isOwner()
         || (isActive() && resource.data.uid == uid())
         || supCourse('manageStudents', resource.data.courseId);
-      allow create, update: if isActive()
+      allow create, update: if isOwner()  // المالك يحتاجها لاسترجاع النسخة الاحتياطية
+        || isActive()
         && request.resource.data.uid == uid()
         && id == uid() + '__' + request.resource.data.courseId
         && enrolled(request.resource.data.courseId)

@@ -117,6 +117,7 @@ test('المشرف محدود بصلاحياته وكورساته', async () => 
 
 test('المالك يدير، وسجل العمليات لا يُعدّل ولا يُمسح', async () => {
   const o = as('owner');
+  await ok(setDoc(doc(o, 'progress/a__sales'), { uid: 'a', courseId: 'sales', completed: ['l1'], updatedAt: serverTimestamp() }));
   await ok(getDocs(collection(o, 'registrations')));
   await ok(getDocs(collection(o, 'users')));
   await ok(setDoc(doc(o, 'auditLogs/1'), { actorUid: 'owner', action: 't', at: serverTimestamp() }));
