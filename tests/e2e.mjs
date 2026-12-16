@@ -204,6 +204,7 @@ await step('المكتبة المجانية: مواد للزوار ومواد ل
   await student.reload(); await student.locator('#member-library', { hasText: 'شيت متابعة للأعضاء' }).waitFor();
   assert.ok((await student.locator('#member-library').innerText()).includes('دليل المبيعات PDF'));
   await owner.locator('#content-list tr', { hasText: 'دليل المبيعات PDF' }).getByRole('button', { name: 'تعديل' }).click();
+  await owner.locator('#content-form h2', { hasText: 'تعديل' }).waitFor();
   await owner.fill('#f-title', 'دليل المبيعات المحدّث'); await owner.getByRole('button', { name: 'احفظ', exact: true }).click();
   await owner.locator('#content-list td', { hasText: 'دليل المبيعات المحدّث' }).waitFor();
   text = await cards(visitor, 'free-library.html', '#library-app'); assert.ok(text.includes('دليل المبيعات المحدّث'));
