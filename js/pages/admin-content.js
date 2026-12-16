@@ -13,7 +13,8 @@ if (profile.role === 'supervisor') {
 const TABS = { videos: 'الفيديوهات القصيرة', library: 'المكتبة المجانية' };
 const PLATFORM = { youtube: 'YouTube', tiktok: 'TikTok', other: 'رابط آخر' };
 const STATE = { hidden: 'مخفي (مسودة)', published: 'منشور' };
-let tab = 'videos', editing = null;
+let tab = 'videos', editing = null, keep = null;
+const FIELDS = ['f-title', 'f-desc', 'f-category', 'f-kind', 'f-access', 'f-order', 'f-status', 'f-url', 'f-thumb'];
 const root = $('app');
 
 const opt = (id, options, value, label) => h('select', { id, 'aria-label': label }, Object.entries(options).map(([v, t]) => h('option', { value: v, selected: v === value }, t)));
@@ -33,6 +34,9 @@ function readForm() {
 }
 
 async function draw() {
+  // اللي اتكتب في النموذج ومااتحفظش بيفضل زي ما هو لو الصفحة اتحدثت بسبب إجراء على عنصر تاني
+  const key = tab + '|' + (editing || ''), same = keep && keep.key === key;
+  keep = { key };
   try {
     const items = (await all(col(tab))).sort(byOrder);
     const current = items.find((i) => i.id === editing) || null;
@@ -46,7 +50,7 @@ async function draw() {
       if (current) await fs.updateDoc(ref(tab, current.id), body);
       else await fs.addDoc(col(tab), { ...body, createdAt: fs.serverTimestamp() });
       await audit('content.' + tab + '.save', current?.id || 'new', data.title + ' | ' + data.status);
-      notify(data.status === 'published' ? 'اتحفظ واتنشر' : 'اتحفظ كمسودة مخفية'); editing = null; await draw();
+      editing = null; keep = null; await draw(); notify(data.status === 'published' ? 'اتحفظ واتنشر' : 'اتحفظ كمسودة مخفية');
     };
     const move = async (i, dir) => {
       const other = items[i + dir];
@@ -74,31 +78,33 @@ async function draw() {
       h('div', { class: 'row' },
         button('معاينة', async () => { const d = readForm(); preview.replaceChildren(h('p', { class: 'muted' }, 'معاينة زي ما هتظهر للزوار:'), h('div', { class: 'preview' }, card({ ...d, id: 'preview' }))); }, 'outline'),
         button('احفظ', save, 'gold'),
-        current ? button('إلغاء التعديل', async () => { editing = null; await draw(); }, 'outline') : null),
+        current ? button('إلغاء التعديل', async () => { editing = null; keep = null; await draw(); }, 'outline') : null),
       preview);
 
     const rows = items.map((x, i) => [x.order, x.title, x.category, tab === 'videos' ? PLATFORM[x.kind] || x.kind : KINDS[x.kind] + (x.access === 'members' ? ' · للأعضاء' : ''),
       h('span', { class: 'badge' }, STATE[x.status]), date(x.updatedAt),
       h('div', { class: 'row' },
         button('↑', () => move(i, -1), 'outline'), button('↓', () => move(i, 1), 'outline'),
-        button('تعديل', async () => { editing = x.id; await draw(); $('content-form').scrollIntoView(); }, 'outline'),
+        button('تعديل', async () => { editing = x.id; keep = null; await draw(); $('content-form').scrollIntoView(); }, 'outline'),
         button(x.status === 'published' ? 'إخفاء' : 'نشر', async () => {
           const status = x.status === 'published' ? 'hidden' : 'published';
           await fs.updateDoc(ref(tab, x.id), { status, updatedAt: fs.serverTimestamp() });
-          await audit('content.' + tab + '.' + status, x.id, x.title); notify(status === 'published' ? 'اتنشر' : 'اتخفى'); await draw();
+          await audit('content.' + tab + '.' + status, x.id, x.title); await draw(); notify(status === 'published' ? 'اتنشر' : 'اتخفى');
         }, 'outline'),
         button('حذف', async () => {
           if (!confirm('حذف "' + x.title + '" نهائيًا من الموقع؟ (الملف الأصلي على المنصة مش هيتمسح)')) return;
-          await fs.deleteDoc(ref(tab, x.id)); await audit('content.' + tab + '.delete', x.id, x.title); notify('اتحذف'); await draw();
+          await fs.deleteDoc(ref(tab, x.id)); await audit('content.' + tab + '.delete', x.id, x.title); await draw(); notify('اتحذف');
         }, 'outline'))]);
 
     root.className = 'stack';
+    const typed = same && $('content-form') ? Object.fromEntries(FIELDS.filter((f) => $(f)).map((f) => [f, $(f).value])) : null;
     root.replaceChildren(
       h('div', { class: 'filters', role: 'tablist' }, Object.entries(TABS).map(([k, t]) =>
-        h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), class: k === tab ? 'btn' : 'btn outline', onclick: async () => { tab = k; editing = null; await draw(); } }, t))),
+        h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), class: k === tab ? 'btn' : 'btn outline', onclick: async () => { tab = k; editing = null; keep = null; await draw(); } }, t))),
       h('section', { class: 'card' }, h('h2', {}, TABS[tab]),
         h('div', { id: 'content-list' }, table(['الترتيب', 'العنوان', 'التصنيف', tab === 'videos' ? 'المنصة' : 'النوع', 'الحالة', 'آخر تعديل', 'إجراءات'], rows, 'مفيش محتوى لسه'))),
       form);
+    if (typed) for (const [f, v] of Object.entries(typed)) if ($(f)) $(f).value = v;
   } catch (e) { console.error(e); root.replaceChildren(h('p', { class: 'card' }, errorText(e))); }
 }
 await draw();
