@@ -82,3 +82,11 @@ test('نسخة احتياطية ثم استعادة المفقود دون الك
   assert.equal(m.db.get('users/u1').name.stringValue, 'أحدث');
   assert.ok(m.db.has('courses/sales/lessons/l1'));
 });
+
+test('عناوين التجارب (example.test) مايتبعتلهاش إيميل', () => {
+  const m = load({ 'mail/1': { ...approved, to: 'test-ui@example.test' }, 'registrations/t@example.test__sales': { ...reg, email: 't@example.test' } });
+  m.ctx.processQueue();
+  assert.equal(m.sent.length, 0);
+  assert.equal(m.db.get('mail/1').status.stringValue, 'skipped');
+  assert.equal(m.db.get('registrations/t@example.test__sales').notified.booleanValue, true);
+});

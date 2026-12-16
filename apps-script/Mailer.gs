@@ -82,6 +82,8 @@ function compose_(type, d) {
   if (type === 'needs_info') return { subject: 'طلبك محتاج بيانات إضافية', body: hi + 'محتاجين بيانات إضافية لاستكمال طلبك' + (course ? ' في: ' + course : '') + '.' + (reason ? '\n' + reason : '') + bye };
   return null;
 }
+/** عناوين التجارب المحجوزة: مايتبعتلهاش إيميل عشان مانستهلكش الرصيد ولا يرجع لنا Bounce. */
+function testAddress_(to) { return /@example\.(test|com|org|net)$|\.invalid$/i.test(String(to || '')); }
 function send_(to, msg) { MailApp.sendEmail({ to: to, subject: msg.subject + ' | GEMY Academy', body: msg.body, name: 'GEMY Academy' }); }
 
 function processQueue() {
@@ -92,6 +94,7 @@ function processQueue() {
     find_('mail', 'status', { stringValue: 'pending' }, BATCH).forEach(function (doc) {
       if (MailApp.getRemainingDailyQuota() < 1) return;
       var m = plain_(doc.fields), msg = compose_(m.type, m.data || {});
+      if (testAddress_(m.to)) { set_(doc.name, 'status', { stringValue: 'skipped' }); return; }
       set_(doc.name, 'status', { stringValue: msg ? 'sending' : 'failed' });  // نحجزه قبل الإرسال فلا يتكرر
       if (!msg) return;
       try { send_(m.to, msg); set_(doc.name, 'status', { stringValue: 'sent' }); }
@@ -102,6 +105,7 @@ function processQueue() {
       if (MailApp.getRemainingDailyQuota() <= RECEIPT_RESERVE) return;
       var r = plain_(doc.fields);
       set_(doc.name, 'notified', { booleanValue: true });
+      if (testAddress_(r.email)) return;
       try { send_(r.email, compose_('received', { name: r.fullName, course: r.courseName })); }
       catch (e) { console.error(e.message); }
     });

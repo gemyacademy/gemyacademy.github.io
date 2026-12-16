@@ -15,7 +15,7 @@ export async function verify({ projectId, apiKey, adminHeaders, authBase = 'http
     return r.body;
   };
   const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k,
-    typeof v === 'boolean' ? { booleanValue: v } : Array.isArray(v) ? { arrayValue: { values: v.map((s) => ({ stringValue: s })) } } : { stringValue: v }]));
+    typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map((s) => ({ stringValue: s })) } } : { stringValue: v }]));
   const accounts = [], created = [];
   const seed = async (path, data) => {
     await must('تجهيز ' + path, call('PATCH', `${docs}/${path}`, adminHeaders, { fields: fields(data) }));
@@ -64,6 +64,18 @@ export async function verify({ projectId, apiKey, adminHeaders, authBase = 'http
     await check('الطالب لا يغير دوره', call('PATCH', `${docs}/users/${a.uid}?updateMask.fieldPaths=role`, a.headers, { fields: fields({ role: 'owner' }) }), 403);
     await check('الطالب لا يمنح نفسه اشتراكًا', call('PATCH', `${docs}/enrollments/${a.uid}__${courseB}`, a.headers, { fields: fields({ uid: a.uid, courseId: courseB, status: 'active' }) }), 403);
     await check('الطالب لا يقرأ الطلبات', call('GET', `${docs}/registrations`, a.headers), 403);
+
+    // المحتوى العام: المنشور للجميع، والمخفي ومواد الأعضاء محمية، والكتابة للمحررين بس
+    const item = (o) => ({ title: 'عنصر فحص', description: '', category: 'عام', url: 'https://example.test/v', thumbnail: '', order: 1, ...o });
+    await seed(`videos/verify-pub-${run}`, item({ kind: 'youtube', access: 'public', status: 'published' }));
+    await seed(`videos/verify-draft-${run}`, item({ kind: 'youtube', access: 'public', status: 'hidden' }));
+    await seed(`library/verify-members-${run}`, item({ kind: 'pdf', access: 'members', status: 'published' }));
+    const published = { structuredQuery: { from: [{ collectionId: 'videos' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'published' } } } } };
+    await check('الزائر يشوف الفيديوهات المنشورة', call('POST', docs + ':runQuery', {}, published), 200);
+    await check('الزائر لا يشوف فيديو مخفي', call('GET', `${docs}/videos/verify-draft-${run}`), 403);
+    await check('الزائر لا يضيف فيديو', call('PATCH', `${docs}/videos/verify-evil-${run}`, {}, { fields: fields(item({ kind: 'youtube', access: 'public', status: 'published' })) }), 403);
+    await check('الطالب لا يضيف للمكتبة', call('PATCH', `${docs}/library/verify-evil-${run}`, a.headers, { fields: fields(item({ kind: 'pdf', access: 'public', status: 'published' })) }), 403);
+    await check('مواد الأعضاء محمية من غير المشتركين في المكتبة', call('GET', `${docs}/library/verify-members-${run}`, a.headers), 403);
   } finally {
     for (const path of created) await call('DELETE', `${docs}/${path}`, adminHeaders);
     for (const localId of accounts) await call('POST', `${authBase}/v1/projects/${projectId}/accounts:delete`, adminHeaders, { localId });

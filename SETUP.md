@@ -25,6 +25,13 @@ git clone -b phase-2-to-7-app https://github.com/gemyacademy/gemyacademy.github.
 في نفس نافذة Cloud Shell: `python3 -m http.server 8080` وافتح رابط المعاينة اللي السكربت طبعه.
 ادخل من `admin/login.html`، وأضف الكورسات الأساسية، وسجّل طلبًا تجريبيًا، واقبله.
 
+### فحص رحلة القبول على Firebase الحقيقي
+بعد ما تقبل طلب تجريبي (إيميله بينتهي بـ `@example.test`) من لوحة الإدارة، شغّل في Cloud Shell:
+```
+cd ~/gemy && git pull && GEMY_PROJECT=gemy-academy-test node scripts/live-check.mjs
+```
+بيتأكد إن القبول عمل الحساب والاشتراك وإيميل القبول، وبيدخل كطالب بكلمة مرور عشوائية مؤقتة محدش بيشوفها، ويتأكد إنه بيوصل لكورسه بس. في الآخر بيمسح بيانات التجربة الخاصة بعناوين `@example.test` بس، ولو عايز تحتفظ بيها حط `KEEP=1` قبل الأمر.
+
 ## الخطوة 3: المشروع الحقيقي
 ```
 cd ~/gemy && git checkout js/firebase-config.js && git pull && node scripts/firebase-setup.mjs prod
