@@ -25,7 +25,7 @@ jobs:
           echo "::notice title=rules::$(grep -E '^# (pass|fail)' rules.log | tr '\n' ' ')"
       - name: Mailer and backup tests
         working-directory: tests
-        run: node --test mailer.test.mjs
+        run: node --test mailer.test.mjs setup.test.mjs
       - name: Live verification script (emulators)
         working-directory: tests
         run: |
