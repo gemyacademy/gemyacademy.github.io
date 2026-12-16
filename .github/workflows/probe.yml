@@ -1,0 +1,8 @@
+name: probe
+on: {push: {branches: [ci-probe]}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::probe-ok $(node -v) $(java -version 2>&1 | head -1)"
