@@ -1,0 +1,142 @@
+rules_version = '2';
+// GEMY Academy: الافتراضي منع كل شيء. كل صلاحية مكتوبة صراحة.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function me() { return get(/databases/$(db)/documents/users/$(uid())).data; }
+    function isActive() { return signedIn() && exists(/databases/$(db)/documents/users/$(uid())) && me().status == 'active'; }
+    function isOwner() { return isActive() && me().role == 'owner'; }
+    function isSup(perm) { return isActive() && me().role == 'supervisor' && perm in me().get('permissions', []); }
+    function supCourse(perm, c) { return isSup(perm) && c in me().get('courseIds', []); }
+    function enrolled(c) {
+      return isActive()
+        && exists(/databases/$(db)/documents/enrollments/$(uid() + '__' + c))
+        && get(/databases/$(db)/documents/enrollments/$(uid() + '__' + c)).data.status == 'active';
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    match /users/{id} {
+      allow get: if signedIn() && uid() == id;
+      allow read: if isOwner()
+        || (isSup('manageStudents') && resource.data.role == 'student'
+            && resource.data.get('enrolledCourses', []).hasAny(me().get('courseIds', [])));
+      // لا يمكن إنشاء حساب مالك من الموقع نهائيًا
+      allow create: if isOwner() && request.resource.data.role in ['student', 'supervisor'];
+      allow update: if (isOwner() && resource.data.role != 'owner' && request.resource.data.role in ['student', 'supervisor'])
+        || (isActive() && uid() == id && changed().hasOnly(['name', 'phone', 'lastLoginAt'])
+            && str(request.resource.data.name, 3, 100) && str(request.resource.data.phone, 0, 20));
+      allow delete: if false;
+    }
+
+    match /registrations/{id} {
+      function d() { return request.resource.data; }
+      function knownCourse(c) {
+        return c in ['sales', 'management', 'marketing', 'personal']
+          || exists(/databases/$(db)/documents/courses/$(c));
+      }
+      function validRequest() {
+        return d().keys().hasOnly(['fullName','email','phone','type','courseId','courseName','paymentMethod','senderName','transferRef','notes','status','createdAt','notified'])
+          && d().keys().hasAll(['fullName','email','phone','type','courseId','courseName','paymentMethod','senderName','transferRef','notes','status','createdAt','notified'])
+          && d().status == 'new' && d().notified == false && d().createdAt == request.time
+          && str(d().fullName, 3, 100)
+          && str(d().email, 6, 120) && d().email == d().email.lower() && d().email.matches('^[^@ /]+@[^@ /]+[.][^@ /]{2,}$')
+          && str(d().phone, 10, 16) && d().phone.matches('^[+]?[0-9]{10,15}$')
+          && str(d().courseName, 1, 80) && str(d().notes, 0, 1000)
+          && str(d().transferRef, 0, 60) && str(d().senderName, 0, 100) && str(d().paymentMethod, 0, 40)
+          && ((d().type == 'free' && d().courseId == 'free' && d().paymentMethod == '' && d().senderName == '' && d().transferRef == '')
+              || (d().type == 'paid' && d().courseId != 'free' && knownCourse(d().courseId)
+                  && d().paymentMethod.size() > 0 && d().senderName.size() > 0))
+          && id == d().email + '__' + d().courseId;  // يمنع تكرار الطلب
+      }
+      allow create: if validRequest() || isOwner();
+      allow read: if isOwner() || (isSup('reviewRegistrations') && resource.data.courseId in me().get('courseIds', []));
+      allow update: if isOwner()
+        || (supCourse('reviewRegistrations', resource.data.courseId)
+            && resource.data.status != 'approved'
+            && changed().hasOnly(['status','rejectReason','reviewNotes','reviewedBy','reviewedAt'])
+            && request.resource.data.status in ['reviewing','rejected','needs_info']
+            && request.resource.data.reviewedBy == uid());
+      allow delete: if false;
+    }
+
+    match /courses/{c} {
+      allow read: if true;  // بيانات تعريفية فقط، بدون روابط
+      allow create, delete: if isOwner();
+      allow update: if isOwner() || supCourse('manageCourses', c);
+      match /lessons/{l} {
+        allow read: if isOwner() || supCourse('manageCourses', c) || enrolled(c);
+        allow write: if isOwner() || supCourse('manageCourses', c);
+      }
+    }
+
+    match /courseLinks/{c} {
+      allow read: if isOwner() || supCourse('manageCourses', c) || enrolled(c);
+      allow write: if isOwner() || supCourse('manageCourses', c);
+    }
+
+    match /enrollments/{id} {
+      allow read: if isOwner()
+        || (isActive() && resource.data.uid == uid())
+        || supCourse('manageStudents', resource.data.courseId)
+        || supCourse('manageSubscriptions', resource.data.courseId);
+      allow write: if isOwner();
+    }
+
+    match /payments/{id} { allow read, write: if isOwner(); }
+
+    match /progress/{id} {
+      allow read: if isOwner()
+        || (isActive() && resource.data.uid == uid())
+        || supCourse('manageStudents', resource.data.courseId);
+      allow create, update: if isOwner()  // المالك يحتاجها لاسترجاع النسخة الاحتياطية
+        || isActive()
+        && request.resource.data.uid == uid()
+        && id == uid() + '__' + request.resource.data.courseId
+        && enrolled(request.resource.data.courseId)
+        && request.resource.data.keys().hasOnly(['uid','courseId','completed','updatedAt'])
+        && request.resource.data.completed is list && request.resource.data.completed.size() <= 500;
+    }
+
+    match /certificates/{id} {
+      allow read: if isOwner() || (isActive() && resource.data.uid == uid());
+      allow write: if isOwner();
+    }
+
+    match /counters/{id} { allow read, write: if isOwner(); }
+
+    match /auditLogs/{id} {
+      allow read: if isOwner();
+      allow create: if isActive() && me().role in ['owner','supervisor']
+        && request.resource.data.actorUid == uid() && request.resource.data.at == request.time;
+      allow update, delete: if false;  // السجل لا يُعدّل ولا يُمسح
+    }
+
+    // المحتوى العام: الفيديوهات القصيرة والمكتبة المجانية. روابط خارجية فقط، والمخفي للإدارة بس.
+    function contentEditor() { return isOwner() || isSup('manageContent'); }
+    function validContent(kinds) {
+      return request.resource.data.keys().hasOnly(['title','description','category','url','thumbnail','kind','access','order','status','createdAt','updatedAt'])
+        && str(request.resource.data.title, 2, 120) && str(request.resource.data.description, 0, 600) && str(request.resource.data.category, 1, 40)
+        && str(request.resource.data.url, 12, 2000) && request.resource.data.url.matches('^https://.+')
+        && str(request.resource.data.thumbnail, 0, 2000) && (request.resource.data.thumbnail == '' || request.resource.data.thumbnail.matches('^https://.+'))
+        && request.resource.data.kind in kinds && request.resource.data.order is number
+        && request.resource.data.status in ['published', 'hidden'];
+    }
+    match /videos/{id} {
+      allow read: if resource.data.status == 'published' || contentEditor();
+      allow create, update: if contentEditor() && validContent(['youtube', 'tiktok', 'other']) && request.resource.data.access == 'public';
+      allow delete: if contentEditor();
+    }
+    match /library/{id} {
+      allow read: if (resource.data.status == 'published' && (resource.data.access == 'public' || enrolled('free'))) || contentEditor();
+      allow create, update: if contentEditor() && validContent(['video', 'pdf', 'excel', 'doc', 'link'])
+        && request.resource.data.access in ['public', 'members'];
+      allow delete: if contentEditor();
+    }
+
+    match /mail/{id} {
+      allow read, create: if isOwner();
+    }
+  }
+}

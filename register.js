@@ -2,6 +2,7 @@
   'use strict';
   var URL_EXEC = 'https://script.google.com/macros/s/AKfycbzqL9lb2_ZM6SmLki1-TNjAN0ZYY1hqZFT_l7IU_4noBq9f8EfNOjHzAWsRw7C5YSdKQg/exec';
   var PAID = 'اشتراك مدفوع', FREE = 'اشتراك مجاني';
+  var LIVE = location.hostname === 'gemyacademy.github.io';
 
   var form = document.getElementById('reg');
   var send = document.getElementById('send');
@@ -98,6 +99,44 @@
     busy = true;
     send.disabled = true;
     send.textContent = 'جارٍ إرسال طلبك...';
+    if (window.GEMY_FIREBASE) { sendToDatabase(body); return; }
+    sendLegacy(body);
+  });
+
+  function done() {
+    busy = false;
+    send.disabled = false;
+    send.textContent = 'إرسال طلب الاشتراك';
+  }
+
+  // النظام الجديد: Firestore هو المصدر الأساسي، ونسخة للشيت القديم لحين التأكد من نجاح الإطلاق
+  function sendToDatabase(body) {
+    var paid = el('type').value === PAID;
+    var value = function (id) { return el(id).value.trim(); };
+    var values = {
+      fullName: value('name'), email: value('email').toLowerCase(), phone: latinDigits(value('phone')).replace(/[\s()-]/g, ''),
+      type: paid ? 'paid' : 'free', courseId: el('course').selectedOptions[0].getAttribute('data-id'), courseName: value('course'),
+      paymentMethod: paid ? value('method') : '', senderName: paid ? value('sender') : '', transferRef: paid ? value('ref') : '',
+      notes: value('notes')
+    };
+    import('./js/register-store.js').then(function (store) { return store.save(values); }).then(function (state) {
+      lastSent = body;
+      if (state === 'duplicate') {
+        show('طلبك مسجل قبل كده', 'فيه طلب بنفس البيانات عندنا. لو محتاج تعديل أو متابعة كلمنا على واتساب.');
+      } else {
+        if (LIVE) fetch(URL_EXEC, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).catch(function () {});
+        show('طلبك وصل', 'البيانات اتسجلت، وطلبك دلوقتي في انتظار مراجعة الإدارة. روابط الوصول بتتبعت بعد الموافقة فقط.');
+      }
+      done();
+    }).catch(function () {
+      // التجارب خارج الموقع المنشور لا تكتب في الشيت الحقيقي أبدًا
+      if (LIVE) { sendLegacy(body); return; }
+      show('الطلب ما اتسجلش', 'بيئة تجريبية: قاعدة البيانات رفضت الطلب أو مش متاحة.');
+      done();
+    });
+  }
+
+  function sendLegacy(body) {
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 30000);
 
@@ -124,11 +163,9 @@
       show('ما قدرناش نتأكد من إرسال الطلب', 'ممكن الاتصال يكون اتقطع. قبل ما تبعت تاني، اسألنا على واتساب علشان الطلب ما يتكررش. بياناتك لسه موجودة في النموذج.');
     }).then(function () {
       clearTimeout(timer);
-      busy = false;
-      send.disabled = false;
-      send.textContent = 'إرسال طلب الاشتراك';
+      done();
     });
-  });
+  }
 
   el('again').addEventListener('click', function () {
     result.hidden = true;
