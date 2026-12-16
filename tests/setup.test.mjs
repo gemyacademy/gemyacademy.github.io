@@ -51,3 +51,22 @@ test('الإعداد للإنتاج يمر بكل الخطوات ولا يطبع
   assert.match(r.stdout, /"env":"prod","config":\{"apiKey":"k"/);
   assert.doesNotMatch(r.stdout, /password|fake/i);
 });
+
+test('GEMY_PROJECT يستخدم المشروع الموجود ولا ينشئ مشروعًا جديدًا', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'setup-'));
+  cpSync(join(root, 'scripts'), join(dir, 'scripts'), { recursive: true });
+  cpSync(join(root, 'firestore.rules'), join(dir, 'firestore.rules'));
+  mkdirSync(join(dir, 'bin'));
+  const gcalls = join(dir, 'gcloud.txt');
+  writeFileSync(join(dir, 'bin/gcloud'), `#!/bin/sh\necho "$*" >> ${gcalls}\n` + gcloud.split('\n').slice(1).join('\n'));
+  chmodSync(join(dir, 'bin/gcloud'), 0o755);
+  writeFileSync(join(dir, 'fake.mjs'), fake);
+  const r = spawnSync(process.execPath, ['--import', join(dir, 'fake.mjs'), join(dir, 'scripts/firebase-setup.mjs'), 'prod'],
+    { env: { ...process.env, PATH: join(dir, 'bin') + ':' + process.env.PATH, CALLS: join(dir, 'calls.txt'), GEMY_PROJECT: 'gemy-academy-test' },
+      encoding: 'utf8', timeout: 30000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const g = readFileSync(gcalls, 'utf8');
+  assert.match(g, /projects describe gemy-academy-test/);
+  assert.doesNotMatch(g, /projects (create|list)/);
+  assert.match(g, /--project=gemy-academy-test/);
+});

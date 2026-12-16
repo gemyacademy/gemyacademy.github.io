@@ -19,7 +19,10 @@ const account = gcloud('config', 'get-value', 'account');
 console.log('حساب المالك: ' + account);
 
 step('المشروع');
-let projectId = gcloud('projects', 'list', `--filter=name="${NAME}" AND lifecycleState=ACTIVE`, '--format=value(projectId)').split('\n')[0];
+// GEMY_PROJECT=<معرّف> يستخدم مشروعًا موجودًا بالفعل بدل البحث بالاسم أو إنشاء مشروع جديد
+let projectId = process.env.GEMY_PROJECT
+  || gcloud('projects', 'list', `--filter=name="${NAME}" AND lifecycleState=ACTIVE`, '--format=value(projectId)').split('\n')[0];
+if (process.env.GEMY_PROJECT) gcloud('projects', 'describe', projectId, '--format=value(projectId)');  // يقف لو المعرّف غلط
 if (!projectId) {
   projectId = `gemy-academy-${env}-${randomBytes(2).toString('hex')}`;
   gcloud('projects', 'create', projectId, `--name=${NAME}`);

@@ -18,6 +18,9 @@ git clone -b phase-2-to-7-app https://github.com/gemyacademy/gemyacademy.github.
 
 **لازم النتيجة تكون 0 فشل.** لو فيه فشل، متكملش.
 
+لو المشروع معمول بالفعل من لوحة Firebase، حط معرّفه قبل الأمر عشان السكربت يستخدمه ومايعملش مشروع جديد:
+`GEMY_PROJECT=gemy-academy-test node scripts/firebase-setup.mjs test`
+
 ## الخطوة 2: تجربة المشروع التجريبي
 في نفس نافذة Cloud Shell: `python3 -m http.server 8080` وافتح رابط المعاينة اللي السكربت طبعه.
 ادخل من `admin/login.html`، وأضف الكورسات الأساسية، وسجّل طلبًا تجريبيًا، واقبله.
