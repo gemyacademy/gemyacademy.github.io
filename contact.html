@@ -162,4 +162,74 @@ footer{text-align:center} @media(max-width:720px){header{align-items:flex-start}
 <div class="actions" style="justify-content:center"><a class="btn" href="https://wa.me/201092196996?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B9%D8%B1%D9%81%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D9%83%D9%88%D8%B1%D8%B3%D8%A7%D8%AA%20GEMY%20Academy" target="_blank" rel="noopener">ابعت رسالة واتساب</a><button class="btn ghost" id="copy" type="button">انسخ الرقم</button></div></div></section><footer>© 2026 GEMY Academy</footer><script>
 document.getElementById('copy').addEventListener('click',function(){var b=this;function fail(){getSelection().selectAllChildren(document.getElementById('num'));b.textContent='الرقم متحدد، انسخه'}
 try{navigator.clipboard.writeText('01092196996').then(function(){b.textContent='اتنسخ الرقم'},fail)}catch(e){fail()}});
-</script></div></body></html>
+</script></div><section class="content-card" style="margin-top:24px;text-align:right" dir="rtl">
+  <h2>طلب الاشتراك في GEMY Academy</h2>
+  <form id="gemyRegistrationForm">
+    <label>الاسم بالكامل</label>
+    <input name="الاسم بالكامل" required>
+
+    <label>البريد الإلكتروني</label>
+    <input name="البريد الإلكتروني" type="email" required>
+
+    <label>رقم واتساب للتواصل</label>
+    <input name="رقم واتساب للتواصل" required>
+
+    <label>نوع الاشتراك المطلوب</label>
+    <select name="نوع الاشتراك المطلوب" required>
+      <option value="">اختر نوع الاشتراك</option>
+      <option value="مدفوع">اشتراك مدفوع</option>
+      <option value="مجاني">اشتراك مجاني</option>
+    </select>
+
+    <label>اسم الكورس المطلوب</label>
+    <input name="اسم الكورس المطلوب">
+
+    <label>طريقة الدفع</label>
+    <select name="طريقة الدفع">
+      <option value="">اختر طريقة الدفع</option>
+      <option value="محفظة إلكترونية">محفظة إلكترونية</option>
+      <option value="InstaPay">InstaPay</option>
+    </select>
+
+    <label>اسم صاحب التحويل</label>
+    <input name="اسم صاحب التحويل">
+
+    <label>رقم العملية أو الرقم المرجعي للتحويل</label>
+    <input name="رقم العملية أو الرقم المرجعي للتحويل (إن وجد)">
+
+    <label>ملاحظات أو استفسارات إضافية</label>
+    <textarea name="ملاحظات أو استفسارات إضافية"></textarea>
+
+    <button type="submit" class="btn">إرسال طلب الاشتراك</button>
+    <p id="gemyFormMessage"></p>
+  </form>
+</section>
+
+<script>
+const GEMY_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzqL9lb2_ZM6SmLki1-TNjAN0ZYY1hqZFT_l7IU_4noBq9f8EfNOjHzAWsRw7C5YSdKQg/exec";
+
+document.getElementById("gemyRegistrationForm").addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const form = this;
+  const message = document.getElementById("gemyFormMessage");
+  const data = Object.fromEntries(new FormData(form).entries());
+
+  message.textContent = "جارٍ إرسال طلبك...";
+
+  try {
+    await fetch(GEMY_WEB_APP_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: {"Content-Type": "text/plain;charset=utf-8"},
+      body: JSON.stringify(data)
+    });
+
+    message.textContent = "تم إرسال الطلب. ستتم مراجعته قبل تفعيل الاشتراك.";
+    form.reset();
+  } catch (error) {
+    message.textContent = "تعذر إرسال الطلب. حاول مرة أخرى.";
+  }
+});
+</script></body>
+</html>
