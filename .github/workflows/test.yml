@@ -23,9 +23,15 @@ jobs:
           npx firebase emulators:exec --config ../firebase.json --only firestore --project demo-gemy "node --test --test-reporter=tap rules.test.mjs" 2>&1 | tee rules.log || {
             grep -E "^ *(not ok|# (pass|fail))|error:|Error" rules.log | head -30 | tr '\n' '~' | sed 's/~/%0A/g' | sed 's/^/::error title=rules::/'; exit 1; }
           echo "::notice title=rules::$(grep -E '^# (pass|fail)' rules.log | tr '\n' ' ')"
+      - name: Mailer and backup tests
+        working-directory: tests
+        run: node --test mailer.test.mjs
       - name: Install browser
         working-directory: tests
-        run: npx playwright install --with-deps chromium
+        run: |
+          set -o pipefail
+          npx playwright install --with-deps chromium 2>&1 | tee install.log || {
+            tail -15 install.log | cut -c1-300 | tr '\n' '~' | sed 's/~/%0A/g' | sed 's/^/::error title=install::/'; exit 1; }
       - name: End to end tests
         working-directory: tests
         run: |
