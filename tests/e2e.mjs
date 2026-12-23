@@ -385,6 +385,11 @@ await step('تغيير كلمة المرور وبيانات الحساب', async
   await student.fill('#set-name', 'طالب بعد التعديل'); await student.getByRole('button', { name: 'احفظ البيانات' }).click(); await toast(student, 'اتحفظت');
   await student.fill('#old-pass', PASS); await student.fill('#new-pass', PASS + 'x'); await student.getByRole('button', { name: 'غيّر كلمة المرور' }).click(); await toast(student, 'اتغيرت');
 });
+await step('تسجيل الخروج ثم الدخول تاني', async () => {
+  await go(student, 'dashboard.html'); await student.locator('[data-logout]').first().click(); await student.waitForURL(/login\.html$/);
+  await go(student, 'dashboard.html'); await student.waitForURL(/login\.html$/);
+  await login(student, A, PASS + 'x'); await student.waitForURL(/dashboard\.html$/); await student.locator('[data-course="sales"]').waitFor();
+});
 await step('استعادة كلمة المرور من الموقع', async () => {
   const before = (await oob()).length;
   const p = await tab(); await go(p, 'reset.html'); await p.fill('#email', B); await p.click('#reset button');
