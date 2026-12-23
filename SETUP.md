@@ -49,6 +49,17 @@ cd ~/gemy && git checkout js/firebase-config.js && git pull && node scripts/fire
 لو `check` طلعت خطأ 403، ابعت نص الخطأ لـ Claude.
 الحدود المجانية: حوالي 100 مستلم يوميًا من Apps Script، و150 رسالة استعادة كلمة مرور يوميًا من Firebase.
 
+## النسخ الاحتياطي الأسبوعي لوحده (من غير إيميلات)
+لو عايز النسخ الاحتياطي يشتغل من غير ما الإيميلات تبدأ تتبعت:
+1. نفس خطوات 1 لـ 4 في «الخطوة 4» (مشروع Apps Script جديد، الكود، appsscript.json، و`PROJECT_ID`).
+2. شغّل `installBackupOnly` ووافق على الصلاحيات. بيعمل نسخة كل جمعة الساعة 3 الفجر، ومابيكتبش في قاعدة البيانات.
+3. شغّل `backupNow` وانسخ السطر اللي بيبدأ بـ `BACKUP_PROOF` (أعداد بس، مفيهوش بيانات شخصية).
+4. الملف بيتحفظ في Drive باسم `GEMY_backup_...json` ومعاه شيت `GEMY_archive_...` للقراءة.
+
+## تجربة استرجاع آمنة على المحاكي
+`npx firebase emulators:exec --config ../firebase.json --only firestore --project demo-gemy "node ../scripts/restore-drill.mjs <ملف النسخة>"` من داخل مجلد tests.
+بترجّع الملف على قاعدة محلية فاضية وتقارن كل سجل، وتتأكد إن الاسترجاع مابيكتبش فوق الأحدث، وبعدين تفضّي المحاكي. مابتلمسش الإنتاج.
+
 ## الاستعادة من نسخة احتياطية
 - من لوحة المالك: "استرجاع من ملف".
 - أو من Apps Script: `restoreMissing('<معرّف ملف GEMY_backup_...json>')`، وبتستعيد المفقود بس.

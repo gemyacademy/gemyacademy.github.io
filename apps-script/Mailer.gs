@@ -7,7 +7,8 @@ var SITE = 'https://gemyacademy.github.io';
 var RECEIPT_RESERVE = 30;   // رصيد محجوز لإيميلات القبول فلا يستهلكه نموذج التسجيل العام
 var BATCH = 20;
 var BACKUP_PATHS = ['users', 'registrations', 'courses', 'courseLinks', 'enrollments', 'payments',
-  'progress', 'certificates', 'counters', 'auditLogs', 'mail', 'videos', 'library'];
+  'progress', 'certificates', 'counters', 'auditLogs', 'mail', 'videos', 'library', 'books'];
+// books: بيانات الكتب بس. ملفات PDF نفسها بتفضل مقسّمة في Firestore، ونسخها الأصلية على Google Drive.
 
 /** يتأكد أن السكربت يقدر يقرأ قاعدة البيانات قبل تفعيل الإرسال. */
 function check() {
@@ -20,6 +21,46 @@ function install() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('processQueue').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(3).create();
+}
+
+/**
+ * تفعيل النسخ الاحتياطي الأسبوعي لوحده (من غير إرسال إيميلات).
+ * بيقرأ قاعدة البيانات بس، ومابيكتبش فيها حاجة.
+ */
+function installBackupOnly() {
+  check();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'weeklyBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(3).create();
+  console.log('اتفعّل النسخ الاحتياطي الأسبوعي: كل جمعة الساعة 3 الفجر بتوقيت القاهرة. إرسال الإيميلات مش متفعّل.');
+}
+
+/** نسخة احتياطية دلوقتي + فحصها. انسخ السطر الأخير اللي بيبدأ بـ BACKUP_PROOF. */
+function backupNow() {
+  return verifyBackup(weeklyBackup());
+}
+
+/**
+ * يفحص ملف نسخة احتياطية من غير ما يكتب أي حاجة في قاعدة البيانات:
+ * الملف بيتقري ويتفك، وعدد السجلات في كل مجموعة بيتقارن بالموجود في القاعدة دلوقتي.
+ * السطر اللي بيتطبع مافيهوش أي بيانات شخصية.
+ */
+function verifyBackup(fileId) {
+  var docs = JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString());
+  var bad = docs.filter(function (d) { return !d || typeof d.path !== 'string' || !d.fields || typeof d.fields !== 'object'; }).length;
+  var count = function (list) {
+    var c = {};
+    list.forEach(function (path) { var k = path.split('/').length > 2 ? path.split('/')[0] + '/*/' + path.split('/')[2] : path.split('/')[0]; c[k] = (c[k] || 0) + 1; });
+    return c;
+  };
+  var inFile = count(docs.map(function (d) { return d.path; }));
+  var live = count(snapshot_().map(function (d) { return d.path; }));
+  var names = Object.keys(inFile).concat(Object.keys(live)).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort();
+  var collections = {}, same = true;
+  names.forEach(function (k) { collections[k] = [inFile[k] || 0, live[k] || 0]; if ((inFile[k] || 0) !== (live[k] || 0)) same = false; });
+  var proof = { file: fileId, at: Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd HH:mm'), docs: docs.length, broken: bad,
+    matchesLiveNow: same, collections: collections };
+  console.log('BACKUP_PROOF ' + JSON.stringify(proof));
+  return proof;
 }
 
 /* ---------- Firestore REST ---------- */

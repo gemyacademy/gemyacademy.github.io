@@ -11,12 +11,15 @@ const doc = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(
 
 function load(data, quota = 100) {
   const db = new Map(Object.entries(data).map(([p, o]) => [p, doc(o)]));
-  const sent = [], files = new Map(), sheets = [];
+  const sent = [], files = new Map(), sheets = [], triggers = [];
   const reply = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
   const ctx = {
     console: { log() {}, error() {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'p' }) },
-    ScriptApp: { getOAuthToken: () => 't' },
+    ScriptApp: { getOAuthToken: () => 't', WeekDay: { FRIDAY: 'FRIDAY' }, deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
+      getProjectTriggers: () => triggers.slice(),
+      newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => triggers.push({ getHandlerFunction: () => fn }) }),
+        onWeekDay: () => ({ atHour: () => ({ create: () => triggers.push({ getHandlerFunction: () => fn }) }) }) }) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     MailApp: { getRemainingDailyQuota: () => quota - sent.length, sendEmail: (m) => sent.push(m) },
     Utilities: { formatDate: () => 'stamp' },
@@ -51,7 +54,7 @@ function load(data, quota = 100) {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(new URL('../apps-script/Mailer.gs', import.meta.url), 'utf8'), ctx);
-  return { ctx, db, sent, files, sheets };
+  return { ctx, db, sent, files, sheets, triggers };
 }
 const reg = { email: 'a@x.test', fullName: 'طالب http://evil.test', courseName: 'المبيعات', notified: false };
 const approved = { type: 'approved', to: 'a@x.test', status: 'pending', data: { name: 'طالب', course: 'المبيعات', studentNumber: 'GEMY-ST-0001' } };
@@ -89,4 +92,26 @@ test('عناوين التجارب (example.test) مايتبعتلهاش إيمي
   assert.equal(m.sent.length, 0);
   assert.equal(m.db.get('mail/1').status.stringValue, 'skipped');
   assert.equal(m.db.get('registrations/t@example.test__sales').notified.booleanValue, true);
+});
+
+test('تفعيل النسخ الاحتياطي لوحده: trigger أسبوعي واحد ومن غير إيميلات ولا كتابة في القاعدة', () => {
+  const m = load({ 'mail/1': approved, 'registrations/a@x.test__sales': reg });
+  const before = JSON.stringify([...m.db]);
+  m.ctx.installBackupOnly(); m.ctx.installBackupOnly();
+  assert.deepEqual(m.triggers.map((t) => t.getHandlerFunction()), ['weeklyBackup']);
+  assert.equal(m.sent.length, 0);
+  assert.equal(JSON.stringify([...m.db]), before);
+});
+test('backupNow بيعمل نسخة ويفحصها ويطابقها بالقاعدة، والفحص مابيكتبش ولا بيطبع بيانات شخصية', () => {
+  const m = load({ 'users/u1': { name: 'طالب سري', email: 'secret@x.test' }, 'books/b1': { title: 'كتاب' }, 'courses/sales': { title: 'المبيعات' }, 'courses/sales/lessons/l1': { title: 'درس' } });
+  const logs = []; m.ctx.console.log = (x) => logs.push(String(x));
+  const before = JSON.stringify([...m.db]);
+  const p = m.ctx.backupNow();
+  assert.equal(p.docs, 4); assert.equal(p.broken, 0); assert.equal(p.matchesLiveNow, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.collections)), { books: [1, 1], courses: [1, 1], 'courses/*/lessons': [1, 1], users: [1, 1] });
+  assert.equal(JSON.stringify([...m.db]), before);
+  const line = logs.find((l) => l.startsWith('BACKUP_PROOF '));
+  assert.ok(line); assert.doesNotMatch(line, /secret|طالب سري/);
+  m.db.set('users/u2', doc({ name: 'جديد' }));
+  assert.equal(m.ctx.verifyBackup(p.file).matchesLiveNow, false);
 });
