@@ -258,7 +258,9 @@ await step('قسم الكورسات اختفى من واجهة الزوار وا
   for (const path of PUBLIC_PAGES) {
     await go(visitor, path);
     const nav = await visitor.locator('header nav').innerText();
-    for (const label of ['الرئيسية', 'مكتبة الكتب', 'الفيديوهات القصيرة', 'المكتبة المجانية', 'من نحن', 'التواصل والاشتراك', 'دخول الأعضاء']) assert.ok(nav.includes(label), path + ' nav missing ' + label);
+    // صفحتي الدخول والاستعادة من الأصل مافيهمش رابط «دخول الأعضاء» في القائمة
+    const labels = ['الرئيسية', 'مكتبة الكتب', 'الفيديوهات القصيرة', 'المكتبة المجانية', 'من نحن', 'التواصل والاشتراك'].concat(/^(login|reset)\.html$/.test(path) ? [] : ['دخول الأعضاء']);
+    for (const label of labels) assert.ok(nav.includes(label), path + ' nav missing ' + label);
     assert.ok(!nav.includes('الكورسات'), path + ' still links courses');
     assert.equal(await visitor.locator('a[href^="courses.html"]').count(), 0, path + ' has a link to courses.html');
     assert.equal(await visitor.locator('a[href="register.html?type=paid"]').count(), 0, path + ' has a paid sign-up link');
