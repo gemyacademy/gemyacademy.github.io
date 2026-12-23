@@ -14,6 +14,10 @@ service cloud.firestore {
         && exists(/databases/$(db)/documents/enrollments/$(uid() + '__' + c))
         && get(/databases/$(db)/documents/enrollments/$(uid() + '__' + c)).data.status == 'active';
     }
+    // أي حساب نشط بيشوف مواد الأعضاء المجانية، من غير ما يفرق كان مشترك في إيه. إيقاف العضوية المجانية من لوحة المالك لسه بيقفلها
+    function freeMember() {
+      return isActive() && (!exists(/databases/$(db)/documents/enrollments/$(uid() + '__free')) || enrolled('free'));
+    }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
 
@@ -32,10 +36,6 @@ service cloud.firestore {
 
     match /registrations/{id} {
       function d() { return request.resource.data; }
-      function knownCourse(c) {
-        return c in ['sales', 'management', 'marketing', 'personal']
-          || exists(/databases/$(db)/documents/courses/$(c));
-      }
       function validRequest() {
         return d().keys().hasOnly(['fullName','email','phone','type','courseId','courseName','paymentMethod','senderName','transferRef','notes','status','createdAt','notified'])
           && d().keys().hasAll(['fullName','email','phone','type','courseId','courseName','paymentMethod','senderName','transferRef','notes','status','createdAt','notified'])
@@ -45,9 +45,8 @@ service cloud.firestore {
           && str(d().phone, 10, 16) && d().phone.matches('^[+]?[0-9]{10,15}$')
           && str(d().courseName, 1, 80) && str(d().notes, 0, 1000)
           && str(d().transferRef, 0, 60) && str(d().senderName, 0, 100) && str(d().paymentMethod, 0, 40)
-          && ((d().type == 'free' && d().courseId == 'free' && d().paymentMethod == '' && d().senderName == '' && d().transferRef == '')
-              || (d().type == 'paid' && d().courseId != 'free' && knownCourse(d().courseId)
-                  && d().paymentMethod.size() > 0 && d().senderName.size() > 0))
+          // التسجيل مجاني بس: مفيش طلب مدفوع جديد من الموقع. الطلبات والمدفوعات القديمة محفوظة زي ما هي
+          && d().type == 'free' && d().courseId == 'free' && d().paymentMethod == '' && d().senderName == '' && d().transferRef == ''
           && id == d().email + '__' + d().courseId;  // يمنع تكرار الطلب
       }
       allow create: if validRequest() || isOwner();
@@ -129,7 +128,7 @@ service cloud.firestore {
       allow delete: if contentEditor();
     }
     match /library/{id} {
-      allow read: if (resource.data.status == 'published' && (resource.data.access == 'public' || enrolled('free'))) || contentEditor();
+      allow read: if (resource.data.status == 'published' && (resource.data.access == 'public' || freeMember())) || contentEditor();
       allow create, update: if contentEditor() && validContent(['video', 'pdf', 'excel', 'doc', 'link'])
         && request.resource.data.access in ['public', 'members'];
       allow delete: if contentEditor();

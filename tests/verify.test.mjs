@@ -8,7 +8,7 @@ test('الفحص الأمني الحي ينجح على المحاكي وينظف
   const r = await verify({ projectId: 'demo-gemy', apiKey: 'demo-key', adminHeaders,
     authBase: 'http://127.0.0.1:9099/identitytoolkit.googleapis.com', fsBase: 'http://127.0.0.1:8080' });
   assert.deepEqual(r.failed, []);
-  assert.equal(r.passed, 30);
+  assert.equal(r.passed, 31);
   for (const c of ['users', 'enrollments', 'registrations', 'courseLinks', 'videos', 'library', 'books']) {
     const left = await (await fetch(`http://127.0.0.1:8080/v1/projects/demo-gemy/databases/(default)/documents/${c}`, { headers: adminHeaders })).json();
     assert.equal((left.documents || []).length, 0, 'بيانات فحص باقية في ' + c);

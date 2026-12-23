@@ -9,8 +9,8 @@ const STATE = { active: 'مفعّل', suspended: 'موقوف' };
 async function courseCard(en) {
   const name = COURSES[en.courseId] || (await one(ref('courses', en.courseId)))?.name || en.courseId;
   const card = h('section', { class: 'card', 'data-course': en.courseId }, h('h2', {}, name),
-    h('p', {}, h('span', { class: 'badge' }, STATE[en.status] || en.status), ' رقم الاشتراك: ', h('bdi', {}, en.number), ' · من ', date(en.approvedAt)));
-  if (en.status !== 'active') { card.append(h('p', {}, 'الاشتراك موقوف حاليًا. للاستفسار كلم الإدارة.')); return card; }
+    h('p', {}, h('span', { class: 'badge' }, STATE[en.status] || en.status), en.courseId === 'free' ? ' رقم العضوية: ' : ' رقم الاشتراك: ', h('bdi', {}, en.number), ' · من ', date(en.approvedAt)));
+  if (en.status !== 'active') { card.append(h('p', {}, (en.courseId === 'free' ? 'العضوية موقوفة' : 'الكورس ده موقوف') + ' حاليًا. للاستفسار كلم الإدارة.')); return card; }
   const [links, lessons, progress, cert] = await Promise.all([
     one(ref('courseLinks', en.courseId)),
     all(fs.query(col('courses', en.courseId, 'lessons'), fs.orderBy('order'))),
@@ -52,9 +52,9 @@ function showCertificate(c) {
   box.scrollIntoView();
 }
 
-/* مواد المكتبة المجانية (العامة + مواد الأعضاء) للعضو المعتمد في المكتبة */
+/* مواد المكتبة المجانية (العامة + مواد الأعضاء) لأي حساب نشط، إلا لو المالك أوقف عضويته المجانية */
 async function freeLibrary(enrollments) {
-  const member = enrollments.some((e) => e.courseId === 'free' && e.status === 'active');
+  const member = !enrollments.some((e) => e.courseId === 'free' && e.status !== 'active');
   const q = member ? fs.query(col('library'), fs.where('status', '==', 'published'))
     : fs.query(col('library'), fs.where('status', '==', 'published'), fs.where('access', '==', 'public'));
   const items = (await all(q).catch(() => [])).sort(byOrder);
@@ -88,7 +88,7 @@ try {
   $('app').replaceChildren(
     h('section', { class: 'card' }, h('h2', {}, profile.name),
       table(['رقم الطالب', 'البريد', 'الهاتف', 'تاريخ إنشاء الحساب'], [[h('bdi', {}, profile.studentNumber || '—'), h('bdi', {}, profile.email), h('bdi', {}, profile.phone), date(profile.createdAt)]])),
-    ...(cards.length ? cards : [h('p', { class: 'card' }, 'مفيش اشتراكات مفعّلة على حسابك لسه.')]),
+    ...(cards.length ? cards : [h('p', { class: 'card' }, 'حسابك مفعّل، وكل المحتوى المجاني متاح ليك.')]),
     await freeLibrary(enrollments),
     settings());
 } catch (e) { console.error(e); $('app').textContent = errorText(e); }

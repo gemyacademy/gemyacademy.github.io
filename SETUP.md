@@ -61,7 +61,7 @@ cd ~/gemy && git checkout js/firebase-config.js && git pull && node scripts/fire
 ```
 git clone -b phase-8-books-library https://github.com/gemyacademy/gemyacademy.github.io gemy-books && cd gemy-books && GEMY_PROJECT=gemy-academy-test node scripts/firebase-setup.mjs test
 ```
-النتيجة المطلوبة 30 نجح و0 فشل. بعدها `python3 -m http.server 8080`، وسجّل طلب مجاني بإيميل `test-books@example.test`، ووافق عليه من لوحة الإدارة، وأضف كتاب تجريبي من ملف `tests/fixtures/arabic-sample.pdf`، وبعدها `GEMY_PROJECT=gemy-academy-test node scripts/live-check.mjs`.
+النتيجة المطلوبة 31 نجح و0 فشل. بعدها `python3 -m http.server 8080`، وسجّل طلب مجاني بإيميل `test-books@example.test`، ووافق عليه من لوحة الإدارة، وأضف كتاب تجريبي من ملف `tests/fixtures/arabic-sample.pdf`، وبعدها `GEMY_PROJECT=gemy-academy-test node scripts/live-check.mjs`.
 
 ## تجربة استرجاع آمنة على المحاكي
 `npx firebase emulators:exec --config ../firebase.json --only firestore --project demo-gemy "node ../scripts/restore-drill.mjs <ملف النسخة>"` من داخل مجلد tests.

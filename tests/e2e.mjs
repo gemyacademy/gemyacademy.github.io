@@ -266,7 +266,7 @@ await step('قسم الكورسات اختفى من واجهة الزوار وا
     assert.equal(await visitor.locator('a[href="register.html?type=paid"]').count(), 0, path + ' has a paid sign-up link');
   }
   await go(visitor, 'contact.html'); assert.ok(!(await visitor.locator('main').innerText()).includes('بيانات الدفع'));
-  await go(visitor, 'courses.html'); await visitor.locator('h1', { hasText: 'قسم الكورسات اتوقف' }).waitFor();
+  await go(visitor, 'courses.html'); await visitor.locator('h1', { hasText: 'GEMY Academy منصة مجانية' }).waitFor();
   await go(visitor, 'register.html'); assert.ok(!(await visitor.locator('main').innerText()).match(/مدفوع|InstaPay|تحويل/));
   for (const path of PUBLIC_PAGES.slice(0, 4)) { await go(visitor, path); await visitor.waitForLoadState('networkidle').catch(() => {}); await visitor.screenshot({ path: `shots/after-${path.replace('.html', '')}-1280.png`, fullPage: true }); }
 });
@@ -408,6 +408,23 @@ await step('بيانات الكورسات والاشتراكات والمدفو�
   assert.ok((await docs('registrations')).some((r) => r.type === 'paid'));
   for (const path of ['courses', 'enrollments', 'registrations']) { await go(owner, `admin/${path}.html`); await owner.locator('#app table').first().waitFor(); }
   await go(student, 'dashboard.html'); await student.locator('[data-course="sales"]').waitFor();
+});
+await step('طالب قديم من غير عضوية مجانية بيشوف مواد الأعضاء المجانية', async () => {
+  const code = (await oob()).filter((c) => c.email === B && c.requestType === 'PASSWORD_RESET').pop();
+  await post(AUTH + '/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=demo-key', { oobCode: code.oobCode, newPassword: PASS });
+  const old = await tab(); await login(old, B, PASS); await old.waitForURL(/dashboard\.html$/);
+  await old.locator('[data-course="marketing"]').waitFor(); assert.equal(await old.locator('[data-course="free"]').count(), 0);
+  await old.locator('#member-library', { hasText: 'شيت متابعة للأعضاء' }).waitFor();
+  await old.context().close();
+});
+await step('صفحات الزوار من غير أي كلام عن كورسات أو دفع أو شراء أو تجديد', async () => {
+  const BAD = /كورس|شراء|اشتر[يِ]|تجديد|سعر|الأسعار|بوابة دفع|طريقة الدفع|فودافون كاش|InstaPay|انستاباي|اشتراك مدفوع|طلب اشتراك/;
+  for (const path of ['index', 'books', 'videos', 'free-library', 'about', 'contact', 'register', 'login', 'reset', 'courses']) {
+    await go(visitor, path + '.html'); await visitor.waitForTimeout(400);
+    const text = await visitor.locator('body').innerText(), hit = text.match(BAD);
+    assert.equal(hit && `${path}: ${text.slice(Math.max(0, hit.index - 30), hit.index + 30)}`, null);
+    assert.equal(await visitor.locator('a[href*="courses.html"], form[action*="pay"]').count(), 0, path);
+  }
 });
 await step('تغيير كلمة المرور وبيانات الحساب', async () => {
   await student.fill('#set-name', 'طالب بعد التعديل'); await student.getByRole('button', { name: 'احفظ البيانات' }).click(); await toast(student, 'اتحفظت');

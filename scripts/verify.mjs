@@ -54,7 +54,8 @@ export async function verify({ projectId, apiKey, adminHeaders, authBase = 'http
     await check('الزائر لا يقدر يزوّر حالة الإشعار', call('POST', docs + ':commit', {}, registration), 403);
     registration.writes[0].update.fields.notified = { booleanValue: false };
     created.push(regPath);
-    await check('الزائر يقدر يسجل طلبًا صحيحًا', call('POST', docs + ':commit', {}, registration), 200);
+    await check('الزائر لا يقدر يبعت طلب مدفوع', call('POST', docs + ':commit', {}, registration), 403);
+    await seed(regPath, { fullName: 'طلب قديم فحص', email, type: 'paid', courseId: 'sales', status: 'new' });
     await check('الزائر لا يقرأ الطلبات', call('GET', `${docs}/${regPath}`), 403);
     await check('الزائر لا يقرأ الحسابات', call('GET', `${docs}/users`), 403);
     await check('الزائر لا ينشئ مالكًا', call('PATCH', `${docs}/users/verify-evil-${run}`, {}, { fields: fields({ role: 'owner', status: 'active' }) }), 403);
@@ -76,7 +77,8 @@ export async function verify({ projectId, apiKey, adminHeaders, authBase = 'http
     await check('الزائر لا يشوف فيديو مخفي', call('GET', `${docs}/videos/verify-draft-${run}`), 403);
     await check('الزائر لا يضيف فيديو', call('PATCH', `${docs}/videos/verify-evil-${run}`, {}, { fields: fields(item({ kind: 'youtube', access: 'public', status: 'published' })) }), 403);
     await check('الطالب لا يضيف للمكتبة', call('PATCH', `${docs}/library/verify-evil-${run}`, a.headers, { fields: fields(item({ kind: 'pdf', access: 'public', status: 'published' })) }), 403);
-    await check('مواد الأعضاء محمية من غير المشتركين في المكتبة', call('GET', `${docs}/library/verify-members-${run}`, a.headers), 403);
+    await check('مواد الأعضاء مقفولة على الزائر', call('GET', `${docs}/library/verify-members-${run}`), 403);
+    await check('أي عضو نشط يشوف المواد المجانية للأعضاء', call('GET', `${docs}/library/verify-members-${run}`, a.headers), 200);
 
     // التسجيل المجاني: بيوصل كطلب جديد من غير دفع، ومابيعملش حساب، والزائر مايقدرش يوافق لنفسه
     const freeEmail = `verify-free-${run}@example.test`, freePath = `registrations/${freeEmail}__free`;

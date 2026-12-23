@@ -6,9 +6,10 @@ import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, query, 
 let env;
 const as = (uid) => env.authenticatedContext(uid).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
-const reg = (over = {}) => ({ fullName: 'طالب تجريبي', email: 'new@example.test', phone: '01000000000', type: 'paid', courseId: 'sales', courseName: 'المبيعات',
-  paymentMethod: 'InstaPay', senderName: 'مرسل', transferRef: '', notes: '', status: 'new', createdAt: serverTimestamp(), notified: false, ...over });
-const R = 'registrations/new@example.test__sales';
+const reg = (over = {}) => ({ fullName: 'طالب تجريبي', email: 'new@example.test', phone: '01000000000', type: 'free', courseId: 'free', courseName: 'المبيعات',
+  paymentMethod: '', senderName: '', transferRef: '', notes: '', status: 'new', createdAt: serverTimestamp(), notified: false, ...over });
+const PAID = { type: 'paid', courseId: 'sales', paymentMethod: 'InstaPay', senderName: 'مرسل' };
+const R = 'registrations/new@example.test__free';
 
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-gemy', firestore: { rules: readFileSync('../firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } });
@@ -28,10 +29,13 @@ before(async () => {
     await put('enrollments/a__sales', { uid: 'a', courseId: 'sales', status: 'active', number: 'GEMY-EN-0001' });
     await put('enrollments/b__marketing', { uid: 'b', courseId: 'marketing', status: 'active' });
     await put('enrollments/off__sales', { uid: 'off', courseId: 'sales', status: 'active' });
-    await put('registrations/x@example.test__marketing', reg({ email: 'x@example.test', courseId: 'marketing', createdAt: new Date() }));
+    await put('registrations/x@example.test__marketing', reg({ ...PAID, email: 'x@example.test', courseId: 'marketing', createdAt: new Date() }));
     await put('certificates/b__marketing', { uid: 'b' });
     await put('users/m', { role: 'student', status: 'active', name: 'عضو مجاني', phone: '', enrolledCourses: ['free'] });
     await put('enrollments/m__free', { uid: 'm', courseId: 'free', status: 'active' });
+    await put('users/ms', { role: 'student', status: 'active', name: 'عضويته موقوفة', phone: '', enrolledCourses: ['free'] });
+    await put('enrollments/ms__free', { uid: 'ms', courseId: 'free', status: 'suspended' });
+    await put('registrations/old@example.test__sales', reg({ ...PAID, email: 'old@example.test', createdAt: new Date() }));
     await put('users/editor', { role: 'supervisor', status: 'active', name: 'محرر', phone: '', permissions: ['manageContent'], courseIds: [] });
     const item = (o) => ({ title: 'عنصر', description: '', category: 'المبيعات', url: 'https://example.test/x', thumbnail: '', order: 1, createdAt: new Date(), updatedAt: new Date(), ...o });
     await put('videos/pub', item({ kind: 'youtube', access: 'public', status: 'published' }));
@@ -54,6 +58,11 @@ before(async () => {
 });
 after(() => env.cleanup());
 
+test('الطلبات المدفوعة القديمة محفوظة: المالك يقراها ومفيش حد يمسحها', async () => {
+  const p = 'registrations/old@example.test__sales';
+  await ok(getDoc(doc(as('owner'), p))); await no(getDoc(doc(anon(), p))); await no(deleteDoc(doc(as('owner'), p)));
+});
+
 test('الزائر: يسجل طلبًا صحيحًا فقط ولا يقرأ شيئًا', async () => {
   await ok(setDoc(doc(anon(), R), reg()));
   await no(setDoc(doc(anon(), R), reg()));                       // تكرار
@@ -67,11 +76,12 @@ test('الزائر: يسجل طلبًا صحيحًا فقط ولا يقرأ شي
 
 test('الزائر: لا يمرر حالة أو دورًا أو معرفًا مزيفًا', async () => {
   const bad = (id, over) => no(setDoc(doc(anon(), 'registrations/' + id), reg(over)));
-  await bad('s@example.test__sales', { email: 's@example.test', status: 'approved' });
-  await bad('r@example.test__sales', { email: 'r@example.test', role: 'owner' });
+  await bad('s@example.test__free', { email: 's@example.test', status: 'approved' });
+  await bad('r@example.test__free', { email: 'r@example.test', role: 'owner' });
   await bad('wrong-id', { email: 'w@example.test' });
-  await bad('p@example.test__sales', { email: 'p@example.test', senderName: '' });
-  await bad('f@example.test__sales', { email: 'f@example.test', type: 'free' });
+  await bad('p@example.test__sales', { ...PAID, email: 'p@example.test' });               // مفيش طلب مدفوع جديد
+  await bad('q@example.test__free', { email: 'q@example.test', paymentMethod: 'InstaPay', senderName: 'مرسل' });
+  await bad('f@example.test__sales', { email: 'f@example.test', courseId: 'sales' });
   await bad('z@example.test__nope', { email: 'z@example.test', courseId: 'nope' });
   await ok(setDoc(doc(anon(), 'registrations/f@example.test__free'), reg({ email: 'f@example.test', type: 'free', courseId: 'free', paymentMethod: '', senderName: '' })));
 });
@@ -155,7 +165,9 @@ test('المحتوى العام: الزائر يشوف المنشور بس، و�
   await ok(getDocs(pub(v))); await ok(getDoc(doc(v, 'videos/pub')));
   await no(getDoc(doc(v, 'videos/draft'))); await no(getDocs(collection(v, 'videos')));
   await ok(getDocs(lib(v, 'public'))); await no(getDocs(lib(v))); await no(getDoc(doc(v, 'library/members'))); await no(getDoc(doc(v, 'library/hidden')));
-  await no(getDocs(lib(a))); await ok(getDocs(lib(a, 'public')));
+  // طالب قديم من غير عضوية مجانية بيشوف كل المجاني؛ والموقوف (حساب أو عضوية) لأ
+  await ok(getDocs(lib(a))); await ok(getDoc(doc(a, 'library/members'))); await no(getDoc(doc(a, 'library/hidden')));
+  for (const x of ['ms', 'off']) { await no(getDocs(lib(as(x)))); await no(getDoc(doc(as(x), 'library/members'))); await ok(getDocs(lib(as(x), 'public'))); }
   await ok(getDocs(lib(m))); await ok(getDoc(doc(m, 'library/members'))); await no(getDoc(doc(m, 'library/hidden')));
   const good = { title: 'فيديو', description: '', category: 'المبيعات', url: 'https://youtube.com/shorts/abcdefghijk', thumbnail: '', kind: 'youtube', access: 'public', order: 2, status: 'hidden', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
   for (const c of [v, a, m, sup]) await no(setDoc(doc(c, 'videos/new'), good));
