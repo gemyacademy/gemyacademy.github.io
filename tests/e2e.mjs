@@ -259,7 +259,7 @@ await step('قسم الكورسات اختفى من واجهة الزوار وا
     await go(visitor, path);
     const nav = await visitor.locator('header nav').innerText();
     // صفحتي الدخول والاستعادة من الأصل مافيهمش رابط «دخول الأعضاء» في القائمة
-    const labels = ['الرئيسية', 'مكتبة الكتب', 'الفيديوهات القصيرة', 'المكتبة المجانية', 'من نحن', 'التواصل والاشتراك'].concat(/^(login|reset)\.html$/.test(path) ? [] : ['دخول الأعضاء']);
+    const labels = ['الرئيسية', 'مكتبة الكتب', 'الفيديوهات القصيرة', 'المكتبة المجانية', 'من نحن', 'التواصل'].concat(/^(login|reset)\.html$/.test(path) ? [] : ['دخول الأعضاء']);
     for (const label of labels) assert.ok(nav.includes(label), path + ' nav missing ' + label);
     assert.ok(!nav.includes('الكورسات'), path + ' still links courses');
     assert.equal(await visitor.locator('a[href^="courses.html"]').count(), 0, path + ' has a link to courses.html');
@@ -418,7 +418,7 @@ await step('طالب قديم من غير عضوية مجانية بيشوف م�
   await old.context().close();
 });
 await step('صفحات الزوار من غير أي كلام عن كورسات أو دفع أو شراء أو تجديد', async () => {
-  const BAD = /كورس|شراء|اشتر[يِ]|تجديد|سعر|الأسعار|بوابة دفع|طريقة الدفع|فودافون كاش|InstaPay|انستاباي|اشتراك مدفوع|طلب اشتراك/;
+  const BAD = /كورس|شراء|اشتر[يِ]|تجديد|سعر|الأسعار|بوابة دفع|طريقة الدفع|فودافون كاش|InstaPay|انستاباي|اشتراك/;
   for (const path of ['index', 'books', 'videos', 'free-library', 'about', 'contact', 'register', 'login', 'reset', 'courses']) {
     await go(visitor, path + '.html'); await visitor.waitForTimeout(400);
     const text = await visitor.locator('body').innerText(), hit = text.match(BAD);
