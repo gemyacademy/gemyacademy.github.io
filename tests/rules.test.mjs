@@ -10,6 +10,7 @@ const reg = (over = {}) => ({ fullName: 'طالب تجريبي', email: 'new@exa
   paymentMethod: '', senderName: '', transferRef: '', notes: '', status: 'new', createdAt: serverTimestamp(), notified: false, ...over });
 const PAID = { type: 'paid', courseId: 'sales', paymentMethod: 'InstaPay', senderName: 'مرسل' };
 const R = 'registrations/new@example.test__free';
+const OLD = 'registrations/old@example.test__sales';   // طلب مدفوع قديم محفوظ
 
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-gemy', firestore: { rules: readFileSync('../firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } });
@@ -134,11 +135,11 @@ test('الحساب الموقوف لا يرى شيئًا من المحتوى', a
 
 test('المشرف محدود بصلاحياته وكورساته', async () => {
   const s = as('sup');
-  await ok(getDoc(doc(s, R)));
+  await ok(getDoc(doc(s, OLD)));
   await no(getDoc(doc(s, 'registrations/x@example.test__marketing')));
-  await ok(updateDoc(doc(s, R), { status: 'reviewing', reviewedBy: 'sup' }));
-  await no(updateDoc(doc(s, R), { status: 'approved', reviewedBy: 'sup' }));
-  await no(updateDoc(doc(s, R), { email: 'other@example.test' }));
+  await ok(updateDoc(doc(s, OLD), { status: 'reviewing', reviewedBy: 'sup' }));
+  await no(updateDoc(doc(s, OLD), { status: 'approved', reviewedBy: 'sup' }));
+  await no(updateDoc(doc(s, OLD), { email: 'other@example.test' }));
   await no(setDoc(doc(s, 'users/n'), { role: 'student', status: 'active' }));
   await no(updateDoc(doc(s, 'users/sup'), { permissions: ['manageCourses'] }));
   await no(setDoc(doc(s, 'courseLinks/sales'), { youtube: 'x' }));
