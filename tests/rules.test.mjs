@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, query, where, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, query, where, serverTimestamp, Bytes, Timestamp } from 'firebase/firestore';
 
 let env;
 const as = (uid) => env.authenticatedContext(uid).firestore();
@@ -39,6 +39,17 @@ before(async () => {
     await put('library/pub', item({ kind: 'pdf', access: 'public', status: 'published' }));
     await put('library/members', item({ kind: 'excel', access: 'members', status: 'published' }));
     await put('library/hidden', item({ kind: 'link', access: 'public', status: 'hidden' }));
+    // مكتبة الكتب: كتاب عام منشور، وكتاب للأعضاء، وكتاب مخفي، وكتاب محذوف من العرض. كل كتاب ليه إصداران
+    await put('users/librarian', { role: 'supervisor', status: 'active', name: 'أمين المكتبة', phone: '', permissions: ['manageBooks'], courseIds: [] });
+    const book = (o) => ({ title: 'كتاب', author: 'مؤلف', description: '', category: 'عام', language: 'العربية', access: 'public', cover: '',
+      currentFile: 'v2', fileChunks: 1, fileSize: 3, fileName: 'b.pdf', versions: [], createdAt: new Date(), updatedAt: new Date(), ...o });
+    for (const [id, o] of [['open', { status: 'published' }], ['mem', { status: 'published', access: 'members' }], ['hid', { status: 'hidden' }], ['gone', { status: 'removed' }]]) {
+      await put('books/' + id, book(o));
+      for (const f of ['v1', 'v2']) {
+        await put(`books/${id}/files/${f}`, { version: 1, name: 'b.pdf', size: 3, chunks: 1, sha256: '', createdAt: new Date(), by: 'owner' });
+        await put(`books/${id}/files/${f}/chunks/0`, { data: Bytes.fromUint8Array(new Uint8Array([37, 80, 68])) });
+      }
+    }
   });
 });
 after(() => env.cleanup());
@@ -156,4 +167,46 @@ test('المحتوى العام: الزائر يشوف المنشور بس، و�
   await no(setDoc(doc(e, 'library/bad'), { ...good, kind: 'exe' }));
   await no(deleteDoc(doc(a, 'library/pub'))); await ok(deleteDoc(doc(e, 'library/new')));
   await ok(getDocs(collection(e, 'videos')));
+});
+
+test('مكتبة الكتب: البيانات للمنشور بس، والملف للإصدار الحالي وحسب الإتاحة، والإدارة لأمين المكتبة والمالك، ومفيش حذف', async () => {
+  const v = anon(), a = as('a'), off = as('off'), lib = as('librarian'), o = as('owner'), e = as('editor');
+  const chunk = (c, b, f = 'v2') => getDoc(doc(c, `books/${b}/files/${f}/chunks/0`));
+  // الزائر
+  await ok(getDocs(query(collection(v, 'books'), where('status', '==', 'published'))));
+  await no(getDocs(collection(v, 'books')));
+  await ok(getDoc(doc(v, 'books/open'))); await ok(getDoc(doc(v, 'books/mem')));
+  await no(getDoc(doc(v, 'books/hid'))); await no(getDoc(doc(v, 'books/gone')));
+  await ok(chunk(v, 'open'));
+  await no(chunk(v, 'open', 'v1'));            // الإصدار القديم مش متاح للزوار
+  await no(chunk(v, 'mem')); await no(chunk(v, 'hid')); await no(chunk(v, 'gone'));
+  await no(getDoc(doc(v, 'books/open/files/v2')));
+  // العضو النشط والموقوف
+  await ok(chunk(a, 'mem')); await no(chunk(off, 'mem')); await no(chunk(a, 'hid'));
+  // الكتابة
+  const good = { title: 'كتاب جديد', author: 'مؤلف', description: 'وصف', category: 'المبيعات', language: 'العربية', status: 'hidden', access: 'public',
+    cover: 'data:image/jpeg;base64,AAAA', currentFile: 'v1', fileChunks: 1, fileSize: 3, fileName: 'x.pdf', versions: [{ version: 1, fileId: 'v1' }],
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'librarian' };
+  for (const c of [v, a, e, as('sup')]) await no(setDoc(doc(c, 'books/new'), good));
+  await ok(setDoc(doc(lib, 'books/new'), good)); await ok(setDoc(doc(o, 'books/new2'), good));
+  await no(setDoc(doc(lib, 'books/bad'), { ...good, cover: 'https://evil.test/x.jpg' }));
+  await no(setDoc(doc(lib, 'books/bad'), { ...good, status: 'deleted' }));
+  await no(setDoc(doc(lib, 'books/bad'), { ...good, extra: 1 }));
+  await no(setDoc(doc(lib, 'books/bad'), { ...good, createdAt: Timestamp.fromDate(new Date(2000, 1, 1)) }));
+  await ok(updateDoc(doc(lib, 'books/new'), { status: 'removed', updatedAt: serverTimestamp() }));
+  await no(updateDoc(doc(a, 'books/open'), { title: 'تخريب', updatedAt: serverTimestamp() }));
+  await no(updateDoc(doc(lib, 'books/new'), { createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  // الملفات والأجزاء
+  const part = { data: Bytes.fromUint8Array(new Uint8Array(1000)) };
+  await ok(setDoc(doc(lib, 'books/new/files/v3/chunks/0'), part));
+  await no(setDoc(doc(a, 'books/open/files/v9/chunks/0'), part));
+  await no(setDoc(doc(lib, 'books/new/files/v3/chunks/0'), part));   // مفيش كتابة فوق جزء موجود
+  await no(setDoc(doc(lib, 'books/new/files/v3/chunks/1'), { data: 'نص مش ملف' }));
+  await ok(setDoc(doc(lib, 'books/new/files/v3'), { version: 3, name: 'x.pdf', size: 1000, chunks: 1, sha256: 'x', createdAt: serverTimestamp(), by: 'librarian' }));
+  await no(setDoc(doc(lib, 'books/new/files/v4'), { version: 4, name: 'x.pdf', size: 1000, chunks: 1, sha256: 'x', createdAt: serverTimestamp(), by: 'owner' }));
+  await ok(chunk(lib, 'hid', 'v1')); await ok(getDoc(doc(lib, 'books/hid')));
+  // مفيش حذف نهائي لأي حد
+  for (const c of [lib, o]) {
+    await no(deleteDoc(doc(c, 'books/open'))); await no(deleteDoc(doc(c, 'books/open/files/v1'))); await no(deleteDoc(doc(c, 'books/open/files/v1/chunks/0')));
+  }
 });

@@ -2,7 +2,7 @@ import { fs, db, h, ref, col, all, button, notify, audit } from '../app.js';
 import { COURSES, STATUS } from '../admin-ops.js';
 import { adminPage, download } from './admin-common.js';
 
-const BACKUP = ['users', 'registrations', 'courses', 'courseLinks', 'enrollments', 'payments', 'progress', 'certificates', 'counters', 'videos', 'library'];
+const BACKUP = ['users', 'registrations', 'courses', 'courseLinks', 'enrollments', 'payments', 'progress', 'certificates', 'counters', 'videos', 'library', 'books'];  // books: بيانات الكتب بس؛ ملفات PDF بتفضل في Firestore والنسخ الأصلية على Google Drive
 const encode = (v) => v && typeof v.toDate === 'function' ? { __time: v.toDate().toISOString() }
   : Array.isArray(v) ? v.map(encode) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, encode(x)])) : v;
 const decode = (v) => v && typeof v === 'object' && v.__time ? fs.Timestamp.fromDate(new Date(v.__time))
