@@ -62,7 +62,8 @@ async function start() {
 function viewer(book, pdf) {
   const total = pdf.numPages;
   let page = 1, mode = 'width', zoom = 1, task = null, drawing = 0;
-  const canvas = h('canvas', { class: 'page-canvas', 'aria-label': 'صفحة من الكتاب', draggable: 'false' });
+  // dir=ltr ضروري: pdf.js بيرسم الحروف بترتيب جاهز، ولو الـ canvas ورث RTL من الصفحة العربي بيظهر متداخل
+  const canvas = h('canvas', { class: 'page-canvas', dir: 'ltr', 'aria-label': 'صفحة من الكتاب', draggable: 'false' });
   const stage = h('div', { class: 'stage', tabindex: '0' }, canvas);
   const pageInput = h('input', { type: 'number', id: 'page-input', min: 1, max: total, value: 1, inputmode: 'numeric', 'aria-label': 'رقم الصفحة' });
   const zoomLabel = h('span', { class: 'zoom-label', id: 'zoom-label' }, '100%');

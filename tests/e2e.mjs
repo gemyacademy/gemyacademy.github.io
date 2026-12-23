@@ -307,6 +307,7 @@ await step('الزائر يتصفح ويبحث ويصفّي ويفتح التف�
   await visitor.locator('#read-book').click(); await visitor.waitForURL(/reader\.html\?id=/);
   await visitor.locator('.stage[data-page="1"]').waitFor(); await visitor.locator('#page-total', { hasText: '3' }).waitFor();
   assert.ok(await visitor.locator('.page-canvas').evaluate((c) => c.width > 100 && c.height > 100), 'page not drawn');
+  assert.equal(await visitor.locator('.page-canvas').evaluate((c) => getComputedStyle(c).direction), 'ltr', 'canvas inherits RTL: Arabic glyphs overlap');
   await visitor.locator('#next-page').click(); await visitor.locator('.stage[data-page="2"]').waitFor();
   await visitor.fill('#page-input', '3'); await visitor.press('#page-input', 'Enter'); await visitor.locator('.stage[data-page="3"]').waitFor();
   assert.ok(await visitor.locator('#next-page').isDisabled());
