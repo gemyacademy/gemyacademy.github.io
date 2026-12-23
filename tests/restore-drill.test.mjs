@@ -31,4 +31,9 @@ test('استرجاع نسخة لوحة المالك على المحاكي', asyn
   const r = await drill(readBackup(panel), () => {});
   assert.equal(r.ok, true, JSON.stringify(r));
 });
+test('استرجاع نسخة السكربت الجديد (gemy-backup v2) على المحاكي', async () => {
+  const v2 = JSON.stringify({ format: 'gemy-backup', version: 2, project: 'gemy-academy-prod-9944', docs: JSON.parse(appsScript).map((d) => ({ ...d, updateTime: 'x' })) });
+  const r = await drill(readBackup(v2), () => {});
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.docs, 8);
+});
 test('الملف الغلط بيترفض', () => assert.throws(() => readBackup('{"x":1}')));

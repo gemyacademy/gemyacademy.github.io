@@ -94,24 +94,3 @@ test('عناوين التجارب (example.test) مايتبعتلهاش إيمي
   assert.equal(m.db.get('registrations/t@example.test__sales').notified.booleanValue, true);
 });
 
-test('تفعيل النسخ الاحتياطي لوحده: trigger أسبوعي واحد ومن غير إيميلات ولا كتابة في القاعدة', () => {
-  const m = load({ 'mail/1': approved, 'registrations/a@x.test__sales': reg });
-  const before = JSON.stringify([...m.db]);
-  m.ctx.installBackupOnly(); m.ctx.installBackupOnly();
-  assert.deepEqual(m.triggers.map((t) => t.getHandlerFunction()), ['weeklyBackup']);
-  assert.equal(m.sent.length, 0);
-  assert.equal(JSON.stringify([...m.db]), before);
-});
-test('backupNow بيعمل نسخة ويفحصها ويطابقها بالقاعدة، والفحص مابيكتبش ولا بيطبع بيانات شخصية', () => {
-  const m = load({ 'users/u1': { name: 'طالب سري', email: 'secret@x.test' }, 'books/b1': { title: 'كتاب' }, 'courses/sales': { title: 'المبيعات' }, 'courses/sales/lessons/l1': { title: 'درس' } });
-  const logs = []; m.ctx.console.log = (x) => logs.push(String(x));
-  const before = JSON.stringify([...m.db]);
-  const p = m.ctx.backupNow();
-  assert.equal(p.docs, 4); assert.equal(p.broken, 0); assert.equal(p.matchesLiveNow, true);
-  assert.deepEqual(JSON.parse(JSON.stringify(p.collections)), { books: [1, 1], courses: [1, 1], 'courses/*/lessons': [1, 1], users: [1, 1] });
-  assert.equal(JSON.stringify([...m.db]), before);
-  const line = logs.find((l) => l.startsWith('BACKUP_PROOF '));
-  assert.ok(line); assert.doesNotMatch(line, /secret|طالب سري/);
-  m.db.set('users/u2', doc({ name: 'جديد' }));
-  assert.equal(m.ctx.verifyBackup(p.file).matchesLiveNow, false);
-});

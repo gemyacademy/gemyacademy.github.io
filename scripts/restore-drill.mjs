@@ -1,6 +1,6 @@
 // تجربة استرجاع آمنة لنسخة احتياطية على المحاكي المحلي فقط (مش على الإنتاج ولا المشروع التجريبي).
 // الاستخدام (داخل firebase emulators:exec):  node scripts/restore-drill.mjs <ملف النسخة.json>
-// بيقبل صيغتين: ملف Apps Script (GEMY_backup_*.json) وملف لوحة المالك (gemy-backup-*.json).
+// بيقبل: ملف سكربت النسخ الاحتياطي (GEMY_backup_*.json، القديم والجديد) وملف لوحة المالك (gemy-backup-*.json).
 // بيطبع أعداد بس، من غير أي بيانات شخصية.
 import { readFileSync } from 'node:fs';
 
@@ -19,6 +19,7 @@ const toValue = (v) => v === null || v === undefined ? { nullValue: null }
 export function readBackup(text) {
   const data = JSON.parse(text);
   if (Array.isArray(data)) return data.map((d) => ({ path: d.path, fields: d.fields || {} }));
+  if (data && data.format === 'gemy-backup' && Array.isArray(data.docs)) return data.docs.map((d) => ({ path: d.path, fields: d.fields || {} }));
   if (data && data.version === 1 && data.docs) return Object.entries(data.docs).map(([path, o]) => ({ path, fields: toValue(o).mapValue.fields }));
   throw new Error('صيغة ملف غير معروفة');
 }

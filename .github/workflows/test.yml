@@ -25,12 +25,12 @@ jobs:
           echo "::notice title=rules::$(grep -E '^# (pass|fail)' rules.log | tr '\n' ' ')"
       - name: Mailer and backup tests
         working-directory: tests
-        run: node --test mailer.test.mjs setup.test.mjs live-check.test.mjs
+        run: node --test mailer.test.mjs setup.test.mjs live-check.test.mjs backup.test.mjs
       - name: Live verification script (emulators)
         working-directory: tests
         run: |
           set -o pipefail
-          npx firebase emulators:exec --config ../firebase.json --only auth,firestore --project demo-gemy "node --test --test-reporter=tap verify.test.mjs restore-drill.test.mjs" 2>&1 | tee verify.log || {
+          npx firebase emulators:exec --config ../firebase.json --only auth,firestore --project demo-gemy "node --test --test-concurrency=1 --test-reporter=tap verify.test.mjs restore-drill.test.mjs" 2>&1 | tee verify.log || {
             grep -E "FAIL|^ *(not ok|# (pass|fail))|Error|error:" verify.log | head -30 | tr '\n' '~' | sed 's/~/%0A/g' | sed 's/^/::error title=verify::/'; exit 1; }
           echo "::notice title=verify::$(grep -E 'النتيجة' verify.log | tr '\n' ' ')"
       - name: Install browser
