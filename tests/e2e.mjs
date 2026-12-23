@@ -293,6 +293,9 @@ await step('مكتبة الكتب: المالك يضيف كتاب بغلاف و�
 await step('الزائر يتصفح ويبحث ويصفّي ويفتح التفاصيل ويقرأ داخل الموقع', async () => {
   let text = await cards(visitor, 'books.html', '#books-app'); assert.ok(text.includes('فن البيع التجريبي') && text.includes('مؤلف تجريبي'));
   assert.equal(await visitor.locator('#books-app .book img.cover[src^="data:image/jpeg"]').count(), 1);
+  await visitor.locator('h1', { hasText: 'GEMY Academy Digital Library' }).waitFor();
+  assert.ok(text.includes('كتاب تجريبي لاختبار المكتبة.'), 'card has no description');
+  assert.equal(await visitor.locator('#books-app .btn.read').getAttribute('href'), 'reader.html?id=' + bookId);
   await visitor.fill('#book-search', 'كلمة مش موجودة'); await visitor.getByText('مفيش كتب مطابقة للبحث').waitFor();
   await visitor.fill('#book-search', 'مؤلف تجريبي'); await visitor.locator('#books-app [data-book]').waitFor();
   await visitor.locator('#books-app .filters button', { hasText: 'المبيعات' }).click(); assert.equal(await visitor.locator('#books-app [data-book]').count(), 1);

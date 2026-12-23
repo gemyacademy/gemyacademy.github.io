@@ -191,6 +191,9 @@ input.search{width:100%;max-width:420px}
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 16px}
 .facts dt{color:var(--muted)}.facts dd{margin:0;font-weight:600}
 .small{font-size:.85rem}
+.book-body{flex:1}
+.book-desc{font-size:.9rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.book-body .btn.read{margin-top:auto;padding:4px 12px}
 .reader{margin-top:24px}
 .reader-head h1{font-size:clamp(1.3rem,3.5vw,1.9rem);margin:0}
 .reader-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:12px 0}

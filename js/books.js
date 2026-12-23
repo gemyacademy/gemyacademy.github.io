@@ -30,7 +30,9 @@ export function bookCard(b, href = 'book.html?id=' + encodeURIComponent(b.id)) {
     h('a', { class: 'book-link', href, 'aria-label': 'تفاصيل كتاب ' + b.title }, coverOf(b)),
     h('div', { class: 'book-body' },
       h('div', { class: 'row' }, h('span', { class: 'tag' }, b.category), b.access === 'members' ? h('span', { class: 'badge' }, 'للأعضاء') : null),
-      h('h3', {}, h('a', { href }, b.title)), h('p', { class: 'muted' }, b.author)));
+      h('h3', {}, h('a', { href }, b.title)), h('p', { class: 'muted' }, b.author),
+      b.description ? h('p', { class: 'book-desc' }, b.description) : null,
+      b.fileChunks ? h('a', { class: 'btn read', href: 'reader.html?id=' + encodeURIComponent(b.id), 'aria-label': 'اقرأ الكتاب: ' + b.title }, 'اقرأ الكتاب') : null));
 }
 
 /* بحث بالاسم أو المؤلف + تصفية بالتصنيف */
