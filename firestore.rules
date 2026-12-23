@@ -154,8 +154,9 @@ service cloud.firestore {
     }
     match /books/{b} {
       allow read: if resource.data.status == 'published' || bookEditor();
-      allow create: if bookEditor() && validBook() && request.resource.data.createdAt == request.time;
-      allow update: if bookEditor() && validBook() && request.resource.data.createdAt == resource.data.createdAt;
+      // المالك بيكتب من غير التحقق التفصيلي عشان «استرجاع من ملف» يرجّع بيانات الكتب بتواريخها (زي progress)
+      allow create: if isOwner() || (bookEditor() && validBook() && request.resource.data.createdAt == request.time);
+      allow update: if isOwner() || (bookEditor() && validBook() && request.resource.data.createdAt == resource.data.createdAt);
       allow delete: if false;
       match /files/{f} {
         allow read: if bookEditor();
