@@ -101,7 +101,7 @@ export async function setEnrollmentStatus(enrollment, status) {
 }
 
 /* المشرفين: حساب دخول + صلاحيات وكورسات محددة. القواعد تمنع المشرف من القبول والمدفوعات وإنشاء الحسابات. */
-export const PERMS = { reviewRegistrations: 'مراجعة الطلبات', manageStudents: 'متابعة الطلاب', manageSubscriptions: 'متابعة الاشتراكات', manageCourses: 'إدارة محتوى الكورسات', manageContent: 'إدارة الفيديوهات والمكتبة المجانية' };
+export const PERMS = { reviewRegistrations: 'مراجعة الطلبات', manageStudents: 'متابعة الطلاب', manageSubscriptions: 'متابعة الاشتراكات', manageCourses: 'إدارة محتوى الكورسات', manageContent: 'إدارة الفيديوهات والمكتبة المجانية', manageBooks: 'إدارة مكتبة الكتب الرقمية' };
 export async function addSupervisor({ name, email, phone, permissions, courseIds }) {
   email = email.trim().toLowerCase();
   if (await findUser(email)) throw new Error('البريد ده عليه حساب بالفعل');

@@ -135,6 +135,47 @@ service cloud.firestore {
       allow delete: if contentEditor();
     }
 
+    // مكتبة GEMY Academy الرقمية: بيانات الكتاب عامة لو منشور، وملف PDF مقسّم لأجزاء داخل Firestore.
+    // الأجزاء بتتقري بس للإصدار الحالي من كتاب منشور (وللأعضاء لو الكتاب للأعضاء). مفيش حذف نهائي من الموقع.
+    function bookEditor() { return isOwner() || isSup('manageBooks'); }
+    function validBook() {
+      let b = request.resource.data;
+      return b.keys().hasOnly(['title','author','description','category','language','status','access','cover','currentFile','fileChunks','fileSize','fileName','versions','createdAt','updatedAt','updatedBy'])
+        && b.keys().hasAll(['title','author','description','category','language','status','access','cover','currentFile','fileChunks','fileSize','versions','createdAt','updatedAt'])
+        && str(b.title, 2, 160) && str(b.author, 1, 120) && str(b.description, 0, 1500) && str(b.category, 1, 40) && str(b.language, 1, 30)
+        && b.status in ['published', 'hidden', 'removed'] && b.access in ['public', 'members']
+        && str(b.cover, 0, 200000) && (b.cover == '' || b.cover.matches('^data:image/(jpeg|png|webp);base64,.+'))
+        && b.currentFile is string && b.currentFile.size() <= 80 && b.fileChunks is int && b.fileChunks >= 0 && b.fileChunks <= 120
+        && b.fileSize is int && b.fileSize >= 0 && b.fileSize <= 100000000
+        && b.versions is list && b.versions.size() <= 50 && b.createdAt is timestamp && b.updatedAt == request.time;
+    }
+    function bookReadable(b) {
+      return b.status == 'published' && (b.access == 'public' || isActive());
+    }
+    match /books/{b} {
+      allow read: if resource.data.status == 'published' || bookEditor();
+      allow create: if bookEditor() && validBook() && request.resource.data.createdAt == request.time;
+      allow update: if bookEditor() && validBook() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+      match /files/{f} {
+        allow read: if bookEditor();
+        allow create: if bookEditor()
+          && request.resource.data.keys().hasOnly(['version','name','size','chunks','sha256','createdAt','by'])
+          && request.resource.data.size is int && request.resource.data.chunks is int && request.resource.data.chunks <= 120
+          && request.resource.data.createdAt == request.time && request.resource.data.by == uid();
+        allow update, delete: if false;  // الإصدارات القديمة بتفضل محفوظة
+        match /chunks/{n} {
+          allow read: if bookEditor()
+            || (get(/databases/$(db)/documents/books/$(b)).data.currentFile == f
+                && bookReadable(get(/databases/$(db)/documents/books/$(b)).data));
+          allow create: if bookEditor()
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes && request.resource.data.data.size() <= 950000;
+          allow update, delete: if false;
+        }
+      }
+    }
+
     match /mail/{id} {
       allow read, create: if isOwner();
     }
