@@ -272,8 +272,10 @@ await step('قسم الكورسات اختفى من واجهة الزوار وا
 });
 let bookId = '';
 const book = (title) => owner.locator('#books-list tr', { hasText: title });
-const saveEdit = async () => { await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await owner.locator('#book-form h2', { hasText: 'إضافة كتاب جديد' }).waitFor({ timeout: 60000 }); };
-const setBook = async (title, action, badge) => { await book(title).getByRole('button', { name: action }).click(); await book(title).locator('.badge', { hasText: badge }).waitFor(); };
+const idle = () => owner.locator('#app:not([data-busy])').waitFor({ timeout: 60000 });
+const editBook = async (title) => { await idle(); await book(title).getByRole('button', { name: 'تعديل' }).click(); await idle(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor(); };
+const saveEdit = async () => { await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await owner.locator('#book-form h2', { hasText: 'إضافة كتاب جديد' }).waitFor({ timeout: 60000 }); await idle(); };
+const setBook = async (title, action, badge) => { await idle(); await book(title).getByRole('button', { name: action }).click(); await book(title).locator('.badge', { hasText: badge }).waitFor(); };
 await step('مكتبة الكتب: المالك يضيف كتاب بغلاف وملف PDF من 3 صفحات وينشره', async () => {
   await go(owner, 'admin/books.html'); await owner.locator('#book-form').waitFor();
   await owner.fill('#b-title', 'فن البيع التجريبي'); await owner.fill('#b-author', 'مؤلف تجريبي');
@@ -332,18 +334,18 @@ await step('حماية الملفات: مفيش رابط مباشر، والإص
   assert.equal(await restGet(chunk(b.currentFile)), 200);  // كتاب عام منشور: الجزء الحالي متاح للقارئ
   assert.equal(await restGet(`books/${bookId}/files/${b.currentFile}`), 403);
   assert.equal(await restGet(`books/${bookId}/files`), 403);
-  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor();
+  await editBook('فن البيع التجريبي');
   await owner.setInputFiles('#b-pdf', { name: 'book-v2.pdf', mimeType: 'application/pdf', buffer: makePdf(2) });
   await saveEdit();
   const b2 = (await docs('books'))[0]; assert.notEqual(b2.currentFile, b.currentFile);
   assert.equal(await restGet(chunk(b.currentFile)), 403, 'old version still public');
   assert.equal(await restGet(chunk(b2.currentFile)), 200);
   await go(visitor, `reader.html?id=${bookId}`); await visitor.locator('#page-total', { hasText: '2' }).waitFor();
-  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#versions tr', { hasText: 'book-v1.pdf' }).waitFor();
+  await editBook('فن البيع التجريبي'); await owner.locator('#versions tr', { hasText: 'book-v1.pdf' }).waitFor();
   assert.equal(await owner.locator('#versions tbody tr').count(), 2);
   await owner.locator('#versions tr', { hasText: 'book-v1.pdf' }).getByRole('button', { name: 'رجّع للإصدار ده' }).click(); await toast(owner, 'اترجع للإصدار 1');
   await go(visitor, `reader.html?id=${bookId}`); await visitor.locator('#page-total', { hasText: '3' }).waitFor();
-  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor();
+  await editBook('فن البيع التجريبي');
   await owner.selectOption('#b-access', 'members'); await saveEdit();
   assert.equal(await restGet(chunk(b.currentFile)), 403, 'members book readable by visitor');
   await go(visitor, `reader.html?id=${bookId}`); await visitor.locator('h1', { hasText: 'الكتاب ده للأعضاء' }).waitFor();
@@ -370,7 +372,7 @@ await step('حذف الكتاب من العرض بتأكيد صريح ثم اس�
   assert.equal((await docs(`books/${bookId}/files`)).length, 2, 'file versions lost');
   await book('فن البيع التجريبي').getByRole('button', { name: 'استرجاع (مخفي)' }).click(); await toast(owner, 'اترجع كمخفي');
   await owner.getByRole('tab', { name: 'الكتب', exact: true }).click(); await setBook('فن البيع التجريبي', 'نشر', 'منشور');
-  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor();
+  await editBook('فن البيع التجريبي');
   await owner.selectOption('#b-access', 'public'); await saveEdit();
 });
 await step('بيانات الكورسات والاشتراكات والمدفوعات القديمة لسه موجودة ولوحاتها شغالة', async () => {

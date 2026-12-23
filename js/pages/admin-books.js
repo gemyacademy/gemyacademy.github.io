@@ -28,6 +28,7 @@ function readForm() {
 }
 
 async function draw() {
+  root.dataset.busy = '1';  // بيساعد الاختبارات تستنى لحد ما الصفحة تخلص تحديث
   try {
     const books = (await all(col('books'))).sort(newestFirst);
     const current = books.find((b) => b.id === editing) || null;
@@ -118,5 +119,6 @@ async function draw() {
         h('div', { id: 'books-list' }, table(['الغلاف', 'اسم الكتاب', 'المؤلف', 'التصنيف', 'الحالة', 'الإصدار', 'تاريخ الإضافة', 'إجراءات'], rows, 'مفيش كتب لسه'))),
       form);
   } catch (e) { console.error(e); root.replaceChildren(h('p', { class: 'card' }, errorText(e))); }
+  finally { delete root.dataset.busy; }
 }
 await draw();
