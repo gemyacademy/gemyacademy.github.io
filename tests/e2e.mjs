@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync } from 'node:fs';
+import { deflateSync, crc32 } from 'node:zlib';
 
 const BASE = 'http://127.0.0.1:5000', AUTH = 'http://127.0.0.1:9099', FS = 'http://127.0.0.1:8080/v1/projects/demo-gemy/databases/(default)/documents';
 const PASS = 'Test-only-pass-123';
@@ -20,7 +21,7 @@ async function tab(width = 1280) {
   const context = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ar-EG', acceptDownloads: true });
   await context.route(/script\.google\.com|fonts\.(googleapis|gstatic)/, (r) => r.abort());
   const page = await context.newPage();
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => d.type() === 'prompt' ? d.accept('حذف') : d.accept());
   page.on('pageerror', (e) => problems.push(page.url() + ' ' + e.message));
   page.setDefaultTimeout(20000);
   await page.goto(BASE + '/login.html?emu=1');
@@ -40,15 +41,54 @@ async function step(name, fn) {
 async function login(p, email, password, path = 'login.html') {
   await go(p, path); await p.fill('#email', email); await p.fill('#password', password); await p.click('#login button');
 }
+/* التسجيل من الموقع بقى مجاني بس. الطلبات المدفوعة بتتزرع مباشرة كبيانات قديمة عشان نتأكد إن الإدارة لسه بتتعامل معاها */
+const COURSE_IDS = { 'المبيعات': 'sales', 'الإدارة': 'management', 'التسويق': 'marketing', 'التنمية البشرية والذاتية': 'personal' };
 async function register(p, { name, email, type, course = 'المبيعات' }) {
+  if (type === 'paid') {
+    const str = (v) => ({ stringValue: v });
+    const r = await fetch(`${FS}/registrations/${encodeURIComponent(email + '__' + COURSE_IDS[course])}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { fullName: str(name), email: str(email), phone: str('01000000000'), type: str('paid'), courseId: str(COURSE_IDS[course]), courseName: str(course),
+        paymentMethod: str('InstaPay'), senderName: str('مرسل تجريبي'), transferRef: str(''), notes: str(''), status: str('new'), notified: { booleanValue: false },
+        createdAt: { timestampValue: new Date().toISOString() } } }) });
+    assert.equal(r.status, 200);
+    return 'طلبك وصل';
+  }
   await go(p, 'register.html');
+  assert.equal(await p.locator('#type, #payment, #method').count(), 0, 'payment fields still on the register page');
   await p.fill('#name', name); await p.fill('#email', email); await p.fill('#phone', '01000000000');
-  await p.selectOption('#type', type === 'paid' ? 'اشتراك مدفوع' : 'اشتراك مجاني');
   await p.selectOption('#course', course);
-  if (type === 'paid') { await p.selectOption('#method', 'InstaPay'); await p.fill('#sender', 'مرسل تجريبي'); }
   await p.click('#send');
   await p.locator('#result-title').waitFor();
   return p.locator('#result-title').innerText();
+}
+
+/* ملف PDF تجريبي بعدد صفحات محدد، وحشو اختياري عشان يتقسم لأكتر من جزء */
+function makePdf(pages, padBytes = 0) {
+  const objs = [];
+  const kids = Array.from({ length: pages }, (_, i) => 4 + i * 2);
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = `<< /Type /Pages /Kids [${kids.map((k) => k + ' 0 R').join(' ')}] /Count ${pages} >>`;
+  objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  for (let i = 0; i < pages; i++) {
+    const text = `BT /F1 48 Tf 72 700 Td (GEMY test page ${i + 1}) Tj ET`;
+    objs[4 + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`;
+    objs[5 + i * 2] = `<< /Length ${text.length} >>\nstream\n${text}\nendstream`;
+  }
+  if (padBytes) { const pad = 'x'.repeat(padBytes); objs.push(`<< /Length ${pad.length} >>\nstream\n${pad}\nendstream`); }
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  for (let n = 1; n < objs.length; n++) { offsets[n] = out.length; out += `${n} 0 obj\n${objs[n]}\nendobj\n`; }
+  const xref = out.length;
+  out += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + offsets.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+/* صورة PNG تجريبية (لون واحد) لغلاف الكتاب */
+function makePng(w, h, [r, g, b]) {
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td) >>> 0); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3).map((_, i) => [r, g, b][i % 3])]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
 }
 
 const owner = await tab(), visitor = await tab(), student = await tab();
@@ -61,7 +101,7 @@ await step('إعداد حساب مالك تجريبي', async () => {
   assert.equal(r.status, 200);
 });
 await step('الزائر لا يدخل لوحات الإدارة ولا حساب الطالب', async () => {
-  for (const path of ['admin/index.html', 'admin/registrations.html', 'admin/accounts.html', 'admin/supervisors.html', 'admin/review.html', 'admin/content.html', 'dashboard.html']) {
+  for (const path of ['admin/index.html', 'admin/registrations.html', 'admin/accounts.html', 'admin/supervisors.html', 'admin/review.html', 'admin/content.html', 'admin/books.html', 'dashboard.html']) {
     await go(visitor, path); await visitor.waitForURL(/login\.html$/);
   }
 });
@@ -95,7 +135,7 @@ await step('التسجيل من الموقع يصل للقاعدة ولا ينش
 });
 await step('منع تكرار نفس البريد والكورس', async () => {
   const other = await tab();
-  assert.equal(await register(other, { name: 'طالب تجريبي أ', email: A.toUpperCase(), type: 'paid' }), 'طلبك مسجل قبل كده');
+  assert.equal(await register(other, { name: 'طالب تجريبي أ', email: A.toUpperCase(), type: 'free' }), 'طلبك مسجل قبل كده');
   assert.equal((await docs('registrations')).length, 4);
   await other.context().close();
 });
@@ -211,6 +251,132 @@ await step('المكتبة المجانية: مواد للزوار ومواد ل
   await owner.locator('#content-list tr', { hasText: 'دليل المبيعات المحدّث' }).getByRole('button', { name: 'حذف' }).click(); await toast(owner, 'اتحذف');
   text = await cards(visitor, 'free-library.html', '#library-app'); assert.ok(!text.includes('دليل المبيعات'));
 });
+
+/* ===== V2.0: إخفاء الكورسات + مكتبة الكتب الرقمية ===== */
+const PUBLIC_PAGES = ['index.html', 'videos.html', 'free-library.html', 'about.html', 'contact.html', 'register.html', 'login.html', 'reset.html', 'books.html', 'courses.html'];
+await step('قسم الكورسات اختفى من واجهة الزوار والتسجيل مجاني، وباقي الأقسام موجودة', async () => {
+  for (const path of PUBLIC_PAGES) {
+    await go(visitor, path);
+    const nav = await visitor.locator('header nav').innerText();
+    for (const label of ['الرئيسية', 'مكتبة الكتب', 'الفيديوهات القصيرة', 'المكتبة المجانية', 'من نحن', 'التواصل والاشتراك', 'دخول الأعضاء']) assert.ok(nav.includes(label), path + ' nav missing ' + label);
+    assert.ok(!nav.includes('الكورسات'), path + ' still links courses');
+    assert.equal(await visitor.locator('a[href^="courses.html"]').count(), 0, path + ' has a link to courses.html');
+    assert.equal(await visitor.locator('a[href="register.html?type=paid"]').count(), 0, path + ' has a paid sign-up link');
+  }
+  await go(visitor, 'contact.html'); assert.ok(!(await visitor.locator('main').innerText()).includes('بيانات الدفع'));
+  await go(visitor, 'courses.html'); await visitor.locator('h1', { hasText: 'قسم الكورسات اتوقف' }).waitFor();
+  await go(visitor, 'register.html'); assert.ok(!(await visitor.locator('main').innerText()).match(/مدفوع|InstaPay|تحويل/));
+  for (const path of PUBLIC_PAGES.slice(0, 4)) { await go(visitor, path); await visitor.waitForLoadState('networkidle').catch(() => {}); await visitor.screenshot({ path: `shots/after-${path.replace('.html', '')}-1280.png`, fullPage: true }); }
+});
+let bookId = '';
+const book = (title) => owner.locator('#books-list tr', { hasText: title });
+const saveEdit = async () => { await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await owner.locator('#book-form h2', { hasText: 'إضافة كتاب جديد' }).waitFor({ timeout: 60000 }); };
+const setBook = async (title, action, badge) => { await book(title).getByRole('button', { name: action }).click(); await book(title).locator('.badge', { hasText: badge }).waitFor(); };
+await step('مكتبة الكتب: المالك يضيف كتاب بغلاف وملف PDF من 3 صفحات وينشره', async () => {
+  await go(owner, 'admin/books.html'); await owner.locator('#book-form').waitFor();
+  await owner.fill('#b-title', 'فن البيع التجريبي'); await owner.fill('#b-author', 'مؤلف تجريبي');
+  await owner.fill('#b-desc', 'كتاب تجريبي لاختبار المكتبة.'); await owner.selectOption('#b-category', 'المبيعات');
+  await owner.setInputFiles('#b-cover', { name: 'cover.png', mimeType: 'image/png', buffer: makePng(300, 450, [15, 42, 67]) });
+  await owner.locator('.cover-preview img[src^="data:image/jpeg"]').waitFor();
+  await owner.setInputFiles('#b-pdf', { name: 'book-v1.pdf', mimeType: 'application/pdf', buffer: makePdf(3, 2000000) });
+  await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await toast(owner, 'مخفي');
+  const books = await docs('books'); assert.equal(books.length, 1); bookId = books[0].id;
+  assert.equal(books[0].status, 'hidden'); assert.equal(Number(books[0].fileChunks), 3);
+  assert.ok(!(await cards(visitor, 'books.html', '#books-app')).includes('فن البيع التجريبي'), 'hidden book visible to visitors');
+  await setBook('فن البيع التجريبي', 'نشر', 'منشور');
+  await owner.screenshot({ path: 'shots/after-admin-books-1280.png', fullPage: true });
+});
+await step('الزائر يتصفح ويبحث ويصفّي ويفتح التفاصيل ويقرأ داخل الموقع', async () => {
+  let text = await cards(visitor, 'books.html', '#books-app'); assert.ok(text.includes('فن البيع التجريبي') && text.includes('مؤلف تجريبي'));
+  assert.equal(await visitor.locator('#books-app .book img.cover[src^="data:image/jpeg"]').count(), 1);
+  await visitor.fill('#book-search', 'كلمة مش موجودة'); await visitor.getByText('مفيش كتب مطابقة للبحث').waitFor();
+  await visitor.fill('#book-search', 'مؤلف تجريبي'); await visitor.locator('#books-app [data-book]').waitFor();
+  await visitor.locator('#books-app .filters button', { hasText: 'المبيعات' }).click(); assert.equal(await visitor.locator('#books-app [data-book]').count(), 1);
+  await visitor.screenshot({ path: 'shots/after-books-1280.png', fullPage: true });
+  await visitor.locator('#books-app [data-book] h3 a').click(); await visitor.waitForURL(/book\.html\?id=/);
+  await visitor.locator('h1', { hasText: 'فن البيع التجريبي' }).waitFor();
+  assert.ok((await visitor.locator('main').innerText()).includes('المبيعات'));
+  await visitor.screenshot({ path: 'shots/after-book-details-1280.png', fullPage: true });
+  await visitor.locator('#read-book').click(); await visitor.waitForURL(/reader\.html\?id=/);
+  await visitor.locator('.stage[data-page="1"]').waitFor(); await visitor.locator('#page-total', { hasText: '3' }).waitFor();
+  assert.ok(await visitor.locator('.page-canvas').evaluate((c) => c.width > 100 && c.height > 100), 'page not drawn');
+  await visitor.locator('#next-page').click(); await visitor.locator('.stage[data-page="2"]').waitFor();
+  await visitor.fill('#page-input', '3'); await visitor.press('#page-input', 'Enter'); await visitor.locator('.stage[data-page="3"]').waitFor();
+  assert.ok(await visitor.locator('#next-page').isDisabled());
+  await visitor.locator('#prev-page').click(); await visitor.locator('.stage[data-page="2"]').waitFor();
+  const w0 = await visitor.locator('.page-canvas').evaluate((c) => c.getBoundingClientRect().width);
+  await visitor.locator('#zoom-in').click(); await visitor.locator('#zoom-label', { hasText: '120%' }).waitFor();
+  const w1 = await visitor.locator('.page-canvas').evaluate((c) => c.getBoundingClientRect().width); assert.ok(w1 > w0, 'zoom in did not enlarge');
+  await visitor.locator('#zoom-out').click(); await visitor.locator('#zoom-out').click(); await visitor.locator('#zoom-label', { hasText: '80%' }).waitFor();
+  await visitor.locator('#fit-page').click(); await visitor.locator('#zoom-label', { hasText: '100%' }).waitFor();
+  const fitted = await visitor.locator('.page-canvas').evaluate((c) => c.getBoundingClientRect().height <= window.innerHeight); assert.ok(fitted, 'fit page too tall');
+  await visitor.locator('#fit-width').click();
+  // مفيش رابط تنزيل أو طباعة أو ملف PDF في الصفحة
+  assert.equal(await visitor.locator('a[download], a[href$=".pdf"], embed, object, iframe[src*="pdf"]').count(), 0);
+  assert.equal(await visitor.getByRole('button', { name: /تنزيل|طباعة|تحميل/ }).count(), 0);
+  assert.equal(await visitor.locator('.textLayer').count(), 0, 'text layer allows copying');
+  await visitor.screenshot({ path: 'shots/after-reader-1280.png', fullPage: true });
+  const phone = await tab(390); await go(phone, `reader.html?id=${bookId}`); await phone.locator('.stage[data-page="1"]').waitFor();
+  await phone.locator('#next-page').click(); await phone.locator('.stage[data-page="2"]').waitFor();
+  await phone.screenshot({ path: 'shots/after-reader-390.png', fullPage: true });
+  await go(phone, 'books.html'); await phone.locator('#books-app [data-book]').waitFor(); await phone.screenshot({ path: 'shots/after-books-390.png', fullPage: true });
+  await phone.context().close();
+});
+const restGet = (path, token) => fetch(FS + '/' + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} }).then((r) => r.status);
+const idToken = async (email, password) => (await post(AUTH + '/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key', { email, password, returnSecureToken: true })).idToken;
+await step('حماية الملفات: مفيش رابط مباشر، والإصدار القديم والمخفي وكتب الأعضاء مقفولة فعلًا', async () => {
+  const b = (await docs('books'))[0];
+  const chunk = (file, n = 0) => `books/${bookId}/files/${file}/chunks/${n}`;
+  assert.equal(await restGet(chunk(b.currentFile)), 200);  // كتاب عام منشور: الجزء الحالي متاح للقارئ
+  assert.equal(await restGet(`books/${bookId}/files/${b.currentFile}`), 403);
+  assert.equal(await restGet(`books/${bookId}/files`), 403);
+  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor();
+  await owner.setInputFiles('#b-pdf', { name: 'book-v2.pdf', mimeType: 'application/pdf', buffer: makePdf(2) });
+  await saveEdit();
+  const b2 = (await docs('books'))[0]; assert.notEqual(b2.currentFile, b.currentFile);
+  assert.equal(await restGet(chunk(b.currentFile)), 403, 'old version still public');
+  assert.equal(await restGet(chunk(b2.currentFile)), 200);
+  await go(visitor, `reader.html?id=${bookId}`); await visitor.locator('#page-total', { hasText: '2' }).waitFor();
+  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#versions tr', { hasText: 'book-v1.pdf' }).waitFor();
+  assert.equal(await owner.locator('#versions tbody tr').count(), 2);
+  await owner.locator('#versions tr', { hasText: 'book-v1.pdf' }).getByRole('button', { name: 'رجّع للإصدار ده' }).click(); await toast(owner, 'اترجع للإصدار 1');
+  await go(visitor, `reader.html?id=${bookId}`); await visitor.locator('#page-total', { hasText: '3' }).waitFor();
+  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor();
+  await owner.selectOption('#b-access', 'members'); await saveEdit();
+  assert.equal(await restGet(chunk(b.currentFile)), 403, 'members book readable by visitor');
+  await go(visitor, `reader.html?id=${bookId}`); await visitor.locator('h1', { hasText: 'الكتاب ده للأعضاء' }).waitFor();
+  await go(visitor, `book.html?id=${bookId}`); await visitor.getByRole('link', { name: 'ادخل حسابك عشان تقرأ' }).waitFor();
+  assert.equal(await restGet(chunk(b.currentFile), await idToken(A, PASS)), 200, 'active member cannot read');
+  await go(student, `reader.html?id=${bookId}`); await student.locator('.stage[data-page="1"]').waitFor();
+  await setBook('فن البيع التجريبي', 'إخفاء', 'مخفي');
+  assert.equal(await restGet(chunk(b.currentFile), await idToken(A, PASS)), 403, 'hidden book readable');
+  assert.equal(await restGet(`books/${bookId}`), 403);
+  assert.ok(!(await cards(visitor, 'books.html', '#books-app')).includes('فن البيع التجريبي'));
+  await go(visitor, `book.html?id=${bookId}`); await visitor.locator('h1', { hasText: 'الكتاب ده مش متاح' }).waitFor();
+  // الطالب ما يقدرش يعدل أو يضيف أو يحذف كتب
+  const t = await idToken(A, PASS);
+  const write = (method, path, body) => fetch(FS + '/' + path, { method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).then((r) => r.status);
+  assert.equal(await write('PATCH', `books/${bookId}?updateMask.fieldPaths=status`, { fields: { status: { stringValue: 'published' } } }), 403);
+  assert.equal(await write('PATCH', 'books/evil', { fields: { title: { stringValue: 'x' } } }), 403);
+  assert.equal(await write('DELETE', `books/${bookId}`), 403);
+});
+await step('حذف الكتاب من العرض بتأكيد صريح ثم استرجاعه، والبيانات محفوظة', async () => {
+  await book('فن البيع التجريبي').getByRole('button', { name: 'حذف من العرض' }).click(); await toast(owner, 'اتشال من العرض');
+  assert.equal(await owner.locator('#books-list tr', { hasText: 'فن البيع التجريبي' }).count(), 0);
+  await owner.getByRole('tab', { name: 'المحذوفة من العرض' }).click(); await book('فن البيع التجريبي').waitFor();
+  const b = (await docs('books'))[0]; assert.equal(b.status, 'removed');
+  assert.equal((await docs(`books/${bookId}/files`)).length, 2, 'file versions lost');
+  await book('فن البيع التجريبي').getByRole('button', { name: 'استرجاع (مخفي)' }).click(); await toast(owner, 'اترجع كمخفي');
+  await owner.getByRole('tab', { name: 'الكتب', exact: true }).click(); await setBook('فن البيع التجريبي', 'نشر', 'منشور');
+  await book('فن البيع التجريبي').getByRole('button', { name: 'تعديل' }).click(); await owner.locator('#book-form h2', { hasText: 'تعديل' }).waitFor();
+  await owner.selectOption('#b-access', 'public'); await saveEdit();
+});
+await step('بيانات الكورسات والاشتراكات والمدفوعات القديمة لسه موجودة ولوحاتها شغالة', async () => {
+  assert.ok((await docs('courses')).length >= 5); assert.ok((await docs('enrollments')).length >= 3); assert.ok((await docs('payments')).length >= 1);
+  assert.ok((await docs('registrations')).some((r) => r.type === 'paid'));
+  for (const path of ['courses', 'enrollments', 'registrations']) { await go(owner, `admin/${path}.html`); await owner.locator('#app table').first().waitFor(); }
+  await go(student, 'dashboard.html'); await student.locator('[data-course="sales"]').waitFor();
+});
 await step('تغيير كلمة المرور وبيانات الحساب', async () => {
   await student.fill('#set-name', 'طالب بعد التعديل'); await student.getByRole('button', { name: 'احفظ البيانات' }).click(); await toast(student, 'اتحفظت');
   await student.fill('#old-pass', PASS); await student.fill('#new-pass', PASS + 'x'); await student.getByRole('button', { name: 'غيّر كلمة المرور' }).click(); await toast(student, 'اتغيرت');
@@ -225,11 +391,13 @@ await step('لا تظهر صفحات خاصة بعرض أفقي زائد على 
   const phone = await tab(360);
   const wide = [];
   const measure = async (p, path) => { const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 361) wide.push(path + ' ' + w); };
-  for (const path of ['index.html', 'register.html', 'login.html', 'reset.html', 'free-library.html', 'videos.html', 'admin/login.html']) { await go(phone, path); await measure(phone, path); }
+  for (const path of ['index.html', 'register.html', 'login.html', 'reset.html', 'free-library.html', 'videos.html', 'books.html', `book.html?id=${bookId}`, `reader.html?id=${bookId}`, 'courses.html', 'contact.html', 'about.html', 'admin/login.html']) {
+    await go(phone, path); await phone.waitForLoadState('networkidle').catch(() => {}); await new Promise((r) => setTimeout(r, 700)); await measure(phone, path);
+  }
   await login(phone, A, PASS + 'x'); await phone.waitForURL(/dashboard\.html$/); await phone.locator('[data-course="sales"]').waitFor();
   await measure(phone, 'dashboard'); await phone.screenshot({ path: 'shots/dashboard-360.png', fullPage: true });
   await login(phone, 'owner@example.test', PASS, 'admin/login.html'); await phone.waitForURL(/admin\/index\.html$/);
-  for (const path of ['index', 'registrations', 'accounts', 'students', 'courses', 'enrollments', 'content', 'audit', 'supervisors']) {
+  for (const path of ['index', 'registrations', 'accounts', 'students', 'courses', 'enrollments', 'content', 'books', 'audit', 'supervisors']) {
     await go(phone, `admin/${path}.html`); await phone.waitForLoadState('networkidle').catch(() => {}); await new Promise((r) => setTimeout(r, 700));
     await measure(phone, 'admin/' + path); await phone.screenshot({ path: `shots/admin-${path}-360.png`, fullPage: true });
   }
