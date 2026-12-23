@@ -379,6 +379,30 @@ await step('حذف الكتاب من العرض بتأكيد صريح ثم اس�
   await editBook('فن البيع التجريبي');
   await owner.selectOption('#b-access', 'public'); await saveEdit();
 });
+await step('PDF عربي: الحروف متصلة ومطابقة لرسم مرجعي داخل القارئ', async () => {
+  await owner.fill('#b-title', 'كتاب عربي تجريبي'); await owner.fill('#b-author', 'مؤلف عربي'); await owner.selectOption('#b-status', 'published');
+  await owner.setInputFiles('#b-pdf', 'fixtures/arabic-sample.pdf');
+  await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await book('كتاب عربي تجريبي').waitFor(); await idle();
+  const id = (await docs('books')).find((b) => b.title === 'كتاب عربي تجريبي').id;
+  await go(visitor, `reader.html?id=${id}`); await visitor.locator('.stage[data-page="1"]').waitFor();
+  await visitor.fill('#page-input', '2'); await visitor.press('#page-input', 'Enter'); await visitor.locator('.stage[data-page="2"]').waitFor();
+  // المرجع: نفس الصفحة مرسومة كأشكال (من غير خطوط المتصفح)، فاتجاه الصفحة مابيأثرش عليها
+  const score = await visitor.evaluate(async (b64) => {
+    const lib = await import('/vendor/pdfjs/pdf.min.mjs');
+    const pdf = await lib.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), disableFontFace: true, isEvalSupported: false }).promise;
+    const p = await pdf.getPage(2), shown = document.querySelector('.page-canvas'), ref = document.createElement('canvas');
+    const view = p.getViewport({ scale: shown.width / p.getViewport({ scale: 1 }).width });
+    ref.width = shown.width; ref.height = shown.height; ref.dir = 'ltr';
+    await p.render({ canvasContext: ref.getContext('2d'), viewport: view }).promise;
+    const gray = (c) => { const o = document.createElement('canvas'); o.width = 400; o.height = Math.round(400 * c.height / c.width); const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, o.width, o.height); const d = x.getImageData(0, 0, o.width, o.height).data; return Array.from({ length: d.length / 4 }, (_, i) => d[i * 4]); };
+    const a = gray(shown), b = gray(ref), mean = (v) => v.reduce((s, x) => s + x, 0) / v.length, ma = mean(a), mb = mean(b);
+    let ab = 0, aa = 0, bb = 0; a.forEach((x, i) => { ab += (x - ma) * (b[i] - mb); aa += (x - ma) ** 2; bb += (b[i] - mb) ** 2; });
+    return ab / Math.sqrt(aa * bb);
+  }, readFileSync('fixtures/arabic-sample.pdf').toString('base64'));
+  console.log('Arabic page similarity: ' + score.toFixed(3));
+  assert.ok(score > 0.9, 'Arabic text drawn wrong: ' + score);
+  await visitor.screenshot({ path: 'shots/after-reader-arabic-1280.png', fullPage: true });
+});
 await step('بيانات الكورسات والاشتراكات والمدفوعات القديمة لسه موجودة ولوحاتها شغالة', async () => {
   assert.ok((await docs('courses')).length >= 5); assert.ok((await docs('enrollments')).length >= 3); assert.ok((await docs('payments')).length >= 1);
   assert.ok((await docs('registrations')).some((r) => r.type === 'paid'));

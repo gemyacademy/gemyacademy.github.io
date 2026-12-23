@@ -1,6 +1,7 @@
 // فحص أمني حي على الخدمة نفسها: حسابات مؤقتة وبيانات وهمية تُمسح في النهاية.
 // يستخدمه firebase-setup.mjs على المشروع التجريبي، وتشغّله CI على المحاكي.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 export async function verify({ projectId, apiKey, adminHeaders, authBase = 'https://identitytoolkit.googleapis.com', fsBase = 'https://firestore.googleapis.com', log = console.log }) {
   const docs = `${fsBase}/v1/projects/${projectId}/databases/(default)/documents`;
@@ -76,6 +77,45 @@ export async function verify({ projectId, apiKey, adminHeaders, authBase = 'http
     await check('الزائر لا يضيف فيديو', call('PATCH', `${docs}/videos/verify-evil-${run}`, {}, { fields: fields(item({ kind: 'youtube', access: 'public', status: 'published' })) }), 403);
     await check('الطالب لا يضيف للمكتبة', call('PATCH', `${docs}/library/verify-evil-${run}`, a.headers, { fields: fields(item({ kind: 'pdf', access: 'public', status: 'published' })) }), 403);
     await check('مواد الأعضاء محمية من غير المشتركين في المكتبة', call('GET', `${docs}/library/verify-members-${run}`, a.headers), 403);
+
+    // التسجيل المجاني: بيوصل كطلب جديد من غير دفع، ومابيعملش حساب، والزائر مايقدرش يوافق لنفسه
+    const freeEmail = `verify-free-${run}@example.test`, freePath = `registrations/${freeEmail}__free`;
+    const free = (over) => ({ writes: [{
+      update: { name: `projects/${projectId}/databases/(default)/documents/${freePath}`, fields: {
+        ...fields({ fullName: 'طلب مجاني فحص', email: freeEmail, phone: '01000000000', type: 'free', courseId: 'free', courseName: 'المبيعات',
+          paymentMethod: '', senderName: '', transferRef: '', notes: '', status: 'new', notified: false, ...over }) } },
+      currentDocument: { exists: false }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }] }] });
+    created.push(freePath);
+    await check('الزائر لا يوافق على طلبه بنفسه', call('POST', docs + ':commit', {}, free({ status: 'approved' })), 403);
+    await check('التسجيل المجاني بيتقبل كطلب من غير بيانات دفع', call('POST', docs + ':commit', {}, free({})), 200);
+    await check('الطالب لا يوافق على طلبات', call('PATCH', `${docs}/${freePath}?updateMask.fieldPaths=status`, a.headers, { fields: fields({ status: 'approved' }) }), 403);
+
+    // مكتبة الكتب: كتاب تجريبي عربي مقسّم لجزئين. الملف متولد للاختبار ومفيهوش أي محتوى حقيقي
+    const pdf = readFileSync(new URL('../tests/fixtures/arabic-sample.pdf', import.meta.url));
+    const half = Math.ceil(pdf.length / 2), parts = [pdf.subarray(0, half), pdf.subarray(half)];
+    const books = {};
+    for (const [tag, status, access] of [['open', 'published', 'public'], ['members', 'published', 'members'], ['hidden', 'hidden', 'public']]) {
+      const id = books[tag] = `verify-${tag}-${run}`;
+      await seed('books/' + id, { title: 'كتاب فحص', author: 'مؤلف فحص', description: '', category: 'عام', language: 'العربية', status, access, cover: '', currentFile: 'v2', fileChunks: 2, fileSize: pdf.length, fileName: 'x.pdf' });
+      for (const [file, n] of [['v1', 0], ['v2', 0], ['v2', 1]]) {
+        const path = `books/${id}/files/${file}/chunks/${n}`;
+        await must('تجهيز ' + path, call('PATCH', `${docs}/${path}`, adminHeaders, { fields: { data: { bytesValue: parts[n].toString('base64') } } }));
+        created.push(path);
+      }
+    }
+    const part = (tag, file, n, headers = {}) => call('GET', `${docs}/books/${books[tag]}/files/${file}/chunks/${n}`, headers);
+    await check('الزائر يشوف كتاب منشور', call('GET', `${docs}/books/${books.open}`), 200);
+    await check('الزائر لا يشوف كتاب مخفي', call('GET', `${docs}/books/${books.hidden}`), 403);
+    await check('الزائر يقرأ ملف الكتاب العام', part('open', 'v2', 0), 200);
+    await check('الإصدار القديم مقفول', part('open', 'v1', 0), 403);
+    await check('ملف الكتاب المخفي مقفول', part('hidden', 'v2', 0, a.headers), 403);
+    await check('كتاب الأعضاء مقفول على الزائر', part('members', 'v2', 0), 403);
+    await check('كتاب الأعضاء متاح للعضو النشط', part('members', 'v2', 0, a.headers), 200);
+    await check('الزائر لا يضيف كتاب', call('PATCH', `${docs}/books/verify-evil-${run}`, {}, { fields: fields({ title: 'x' }) }), 403);
+    await check('الطالب لا يعدّل كتاب', call('PATCH', `${docs}/books/${books.open}?updateMask.fieldPaths=title`, a.headers, { fields: fields({ title: 'x' }) }), 403);
+    const got = Buffer.concat(await Promise.all([0, 1].map(async (n) => Buffer.from((await part('open', 'v2', n)).body.fields?.data?.bytesValue || '', 'base64'))));
+    const sha = (x) => createHash('sha256').update(x).digest('hex');
+    await check('ملف الـ PDF العربي بيرجع كامل ومطابق للأصل', Promise.resolve({ status: sha(got) === sha(pdf) ? 200 : 0 }), 200);
   } finally {
     for (const path of created) await call('DELETE', `${docs}/${path}`, adminHeaders);
     for (const localId of accounts) await call('POST', `${authBase}/v1/projects/${projectId}/accounts:delete`, adminHeaders, { localId });
