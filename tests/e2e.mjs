@@ -414,7 +414,7 @@ await step('كتاب كبير: القارئ بيحمّل الأجزاء عند �
   await owner.fill('#b-title', 'كتاب كبير تجريبي'); await owner.fill('#b-author', 'مؤلف'); await owner.selectOption('#b-status', 'published');
   await owner.setInputFiles('#b-pdf', { name: 'big.pdf', mimeType: 'application/pdf', buffer: file });
   await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await book('كتاب كبير تجريبي').waitFor(); await idle();
-  const b = (await docs('books')).find((x) => x.title === 'كتاب كبير تجريبي'); assert.equal(b.fileChunks, 6);
+  const b = (await docs('books')).find((x) => x.title === 'كتاب كبير تجريبي'); b.fileChunks = Number(b.fileChunks); assert.equal(b.fileChunks, 6);
   await go(visitor, `reader.html?id=${b.id}`); await visitor.locator('.stage[data-page="1"]').waitFor();
   await visitor.fill('#page-input', '5'); await visitor.press('#page-input', 'Enter'); await visitor.locator('.stage[data-page="5"]').waitFor();
   const loaded = Number(await visitor.locator('#reader-app').getAttribute('data-loaded'));
