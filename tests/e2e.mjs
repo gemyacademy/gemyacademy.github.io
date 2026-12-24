@@ -293,7 +293,7 @@ await step('مكتبة الكتب: المالك يضيف كتاب بغلاف و�
 await step('الزائر يتصفح ويبحث ويصفّي ويفتح التفاصيل ويقرأ داخل الموقع', async () => {
   let text = await cards(visitor, 'books.html', '#books-app'); assert.ok(text.includes('فن البيع التجريبي') && text.includes('مؤلف تجريبي'));
   assert.equal(await visitor.locator('#books-app .book img.cover[src^="data:image/jpeg"]').count(), 1);
-  await visitor.locator('h1', { hasText: 'GEMY Academy Digital Library' }).waitFor();
+  await visitor.locator('h1', { hasText: 'GEMY Academy Digital Library – مكتبة جيمي الرقمية' }).waitFor();
   assert.ok(text.includes('كتاب تجريبي لاختبار المكتبة.'), 'card has no description');
   assert.equal(await visitor.locator('#books-app .btn.read').getAttribute('href'), 'reader.html?id=' + bookId);
   await visitor.fill('#book-search', 'كلمة مش موجودة'); await visitor.getByText('مفيش كتب مطابقة للبحث').waitFor();
@@ -402,6 +402,24 @@ await step('PDF عربي: الحروف متصلة ومطابقة لرسم مرج
   console.log('Arabic page similarity: ' + score.toFixed(3));
   assert.ok(score > 0.9, 'Arabic text drawn wrong: ' + score);
   await visitor.screenshot({ path: 'shots/after-reader-arabic-1280.png', fullPage: true });
+});
+await step('كتاب كبير: القارئ بيحمّل الأجزاء عند الحاجة مش الملف كله', async () => {
+  // نفس الملف العربي بعد حشو 4.5 م.ب جوه تعليق قبل الفهرس: 6 أجزاء، والصفحات في الأول والفهرس في الآخر
+  const src = readFileSync('fixtures/arabic-sample.pdf'), at = src.lastIndexOf('\nxref'), pad = 4500000;
+  assert.ok(at > 0, 'fixture has no xref table');
+  const big = Buffer.concat([src.subarray(0, at), Buffer.from('\n%'), Buffer.alloc(pad, 0x20), src.subarray(at)]);
+  const old = Number(/startxref\s+(\d+)/.exec(src.toString('latin1'))[1]);
+  const file = Buffer.from(big.toString('latin1').replace(/startxref\s+\d+/, 'startxref\n' + (old + pad + 2)), 'latin1');
+  await go(owner, 'admin/books.html'); await owner.locator('#b-title').waitFor(); await idle();
+  await owner.fill('#b-title', 'كتاب كبير تجريبي'); await owner.fill('#b-author', 'مؤلف'); await owner.selectOption('#b-status', 'published');
+  await owner.setInputFiles('#b-pdf', { name: 'big.pdf', mimeType: 'application/pdf', buffer: file });
+  await owner.getByRole('button', { name: 'احفظ', exact: true }).click(); await book('كتاب كبير تجريبي').waitFor(); await idle();
+  const b = (await docs('books')).find((x) => x.title === 'كتاب كبير تجريبي'); assert.equal(b.fileChunks, 6);
+  await go(visitor, `reader.html?id=${b.id}`); await visitor.locator('.stage[data-page="1"]').waitFor();
+  await visitor.fill('#page-input', '5'); await visitor.press('#page-input', 'Enter'); await visitor.locator('.stage[data-page="5"]').waitFor();
+  const loaded = Number(await visitor.locator('#reader-app').getAttribute('data-loaded'));
+  console.log(`Chunks loaded: ${loaded} of ${b.fileChunks}`);
+  assert.ok(loaded < b.fileChunks, 'whole file was downloaded');
 });
 await step('بيانات الكورسات والاشتراكات والمدفوعات القديمة لسه موجودة ولوحاتها شغالة', async () => {
   assert.ok((await docs('courses')).length >= 5); assert.ok((await docs('enrollments')).length >= 3); assert.ok((await docs('payments')).length >= 1);

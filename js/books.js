@@ -60,24 +60,38 @@ export function bookBrowser(items, { empty = 'الكتب هتتضاف هنا ق�
     cats.length ? h('div', { class: 'filters', role: 'group', 'aria-label': 'التصنيف' }, buttons) : null, grid);
 }
 
-/* يجمع أجزاء الإصدار الحالي في الذاكرة فقط (من غير رابط تنزيل) */
-export async function loadBookBytes(b, onProgress = () => {}) {
-  const total = b.fileChunks, parts = new Array(total);
-  let done = 0, next = 0;
-  const worker = async () => {
-    while (next < total) {
-      const n = next++;
-      const snap = await fs.getDoc(ref('books', b.id, 'files', b.currentFile, 'chunks', String(n)));
-      if (!snap.exists()) throw new Error('ملف الكتاب ناقص؛ بلغ الإدارة');
-      parts[n] = snap.data().data.toUint8Array();
-      onProgress(++done, total);
+/* تحميل تدريجي: القارئ بيطلب الجزء اللي محتاجه بس وقت ما يحتاجه، والأجزاء في الذاكرة فقط (من غير رابط تنزيل).
+   fetchChunk بيحاول 3 مرات قبل ما يبلّغ بالفشل، وكل جزء بيتقري مرة واحدة بس في الجلسة. */
+export function chunkLoader(b, onLoad = () => {}) {
+  const cache = new Map();
+  const fetchChunk = async (n) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const snap = await fs.getDoc(ref('books', b.id, 'files', b.currentFile, 'chunks', String(n)));
+        if (!snap.exists()) throw new Error('ملف الكتاب ناقص؛ بلغ الإدارة');
+        onLoad(n);
+        return snap.data().data.toUint8Array();
+      } catch (e) {
+        if (attempt >= 3 || /permission/.test(e.code || '')) throw e;
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
-  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
+  const chunk = (n) => {
+    if (!cache.has(n)) cache.set(n, fetchChunk(n).catch((e) => { cache.delete(n); throw e; }));
+    return cache.get(n);
+  };
+  /* بايتات الملف من begin لحد end (من غير end) */
+  return async function range(begin, end) {
+    const first = Math.floor(begin / CHUNK), last = Math.floor((end - 1) / CHUNK);
+    const parts = await Promise.all(Array.from({ length: last - first + 1 }, (_, i) => chunk(first + i)));
+    const out = new Uint8Array(end - begin);
+    parts.forEach((p, i) => {
+      const start = (first + i) * CHUNK, from = Math.max(begin, start), to = Math.min(end, start + p.length);
+      if (to > from) out.set(p.subarray(from - start, to - start), from - begin);
+    });
+    return out;
+  };
 }
 
 /* رفع ملف PDF كإصدار جديد. يرجع بيانات الإصدار؛ الكتاب نفسه بيتحدث بعد نجاح الرفع بالكامل */

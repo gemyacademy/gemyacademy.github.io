@@ -57,7 +57,9 @@ async function freeLibrary(enrollments) {
   const member = !enrollments.some((e) => e.courseId === 'free' && e.status !== 'active');
   const q = member ? fs.query(col('library'), fs.where('status', '==', 'published'))
     : fs.query(col('library'), fs.where('status', '==', 'published'), fs.where('access', '==', 'public'));
-  const items = (await all(q).catch(() => [])).sort(byOrder);
+  // لو قواعد المشروع لسه بتربط مواد الأعضاء بالعضوية المجانية، نعرض المواد العامة بدل ما القسم يختفي
+  const open = fs.query(col('library'), fs.where('status', '==', 'published'), fs.where('access', '==', 'public'));
+  const items = (await all(q).catch(() => all(open)).catch(() => [])).sort(byOrder);
   if (!items.length) return null;
   return h('section', { class: 'card', id: 'member-library' }, h('h2', {}, 'المكتبة المجانية'), browser(items, libraryCard, { search: true }));
 }

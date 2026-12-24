@@ -118,7 +118,7 @@ async function draw() {
       h('section', { class: 'card' }, h('h2', {}, view === 'removed' ? 'المحذوفة من العرض' : 'كتب المكتبة'),
         h('div', { id: 'books-list' }, table(['الغلاف', 'اسم الكتاب', 'المؤلف', 'التصنيف', 'الحالة', 'الإصدار', 'تاريخ الإضافة', 'إجراءات'], rows, 'مفيش كتب لسه'))),
       form);
-  } catch (e) { console.error(e); root.replaceChildren(h('p', { class: 'card' }, errorText(e))); }
+  } catch (e) { console.error(e); root.replaceChildren(h('p', { class: 'card' }, e.code === 'permission-denied' ? 'مكتبة الكتب لسه مستنية تفعيل قواعد الأمان الجديدة على قاعدة البيانات. بعد التفعيل هتقدر تضيف الكتب من هنا.' : errorText(e))); }
   finally { delete root.dataset.busy; }
 }
 await draw();

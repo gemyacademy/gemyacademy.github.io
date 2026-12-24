@@ -1,8 +1,8 @@
-/* قارئ PDF داخل الموقع: الملف بيتجمع في الذاكرة من أجزاء Firestore ويترسم صفحة صفحة على canvas.
+/* قارئ PDF داخل الموقع: الأجزاء بتتحمل من Firestore عند الحاجة بس، وكل صفحة بتترسم على canvas.
    مفيش رابط للملف، ولا طبقة نص للنسخ، وأزرار التنزيل والطباعة مش موجودة.
    ده بيقلل فرص أخذ الملف، لكن أي محتوى بيظهر على الشاشة ممكن يتصوّر؛ الحماية الكاملة 100% مش ممكنة. */
-import { $, h, fa, auth, one, ref } from '../app.js';
-import { getBook, loadBookBytes } from '../books.js';
+import { $, h, fa, auth, one, ref, notify } from '../app.js';
+import { getBook, chunkLoader } from '../books.js';
 
 const root = $('reader-app');
 const id = new URLSearchParams(location.search).get('id') || '';
@@ -37,25 +37,34 @@ async function start() {
   document.title = 'قراءة: ' + book.title + ' | GEMY Academy';
   guard();
 
-  const bar = h('progress', { max: book.fileChunks, value: 0, 'aria-label': 'تحميل الكتاب' });
-  root.replaceChildren(h('section', { class: 'card center' }, h('h1', {}, book.title), h('p', {}, 'جارٍ تحميل الكتاب...'), bar));
-  let bytes, pdfjs;
+  root.replaceChildren(h('section', { class: 'card center' }, h('h1', {}, book.title), h('p', {}, 'جارٍ فتح الكتاب...'), h('progress', { 'aria-label': 'فتح الكتاب' })));
+  // تحميل تدريجي: أول جزء وفهرس الملف الأول، وباقي الأجزاء لما القارئ يوصل لصفحاتها
+  const range = chunkLoader(book, () => { root.dataset.loaded = String(Number(root.dataset.loaded || 0) + 1); });
+  let pdfjs;
   try {
-    [bytes, pdfjs] = await Promise.all([
-      loadBookBytes(book, (done) => { bar.value = done; }),
-      import('../../vendor/pdfjs/pdf.min.mjs'),
-    ]);
+    [, pdfjs] = await Promise.all([range(0, Math.min(1024, book.fileSize)), import('../../vendor/pdfjs/pdf.min.mjs')]);
   } catch (e) {
     console.error(e);
     if (/permission/.test(e.code || '')) return stopWith('مش مسموح تقرأ الكتاب ده', 'الكتاب ممكن يكون للأعضاء أو اتخفى.', h('a', { class: 'btn', href: 'login.html' }, 'دخول الأعضاء'));
     return stopWith('تعذر تحميل الكتاب', 'حاول تاني بعد شوية. لو المشكلة استمرت بلغ الإدارة.');
   }
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('../../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  let opened = false, failOpen;
+  const failed = new Promise((_, reject) => { failOpen = reject; });
+  const transport = new pdfjs.PDFDataRangeTransport(book.fileSize, null);
+  transport.requestDataRange = (begin, end) => {
+    range(begin, end).then((data) => transport.onDataRange(begin, data)).catch((e) => {
+      console.error(e);
+      if (!opened) failOpen(e);
+      else notify('تعذر تحميل الصفحة. اتأكد من الاتصال وحدّث الصفحة.', true);
+    });
+  };
   let pdf;
   try {
-    pdf = await pdfjs.getDocument({ data: bytes, isEvalSupported: false, enableXfa: false, disableFontFace: false }).promise;
-  } catch (e) { console.error(e); return stopWith('تعذر فتح الكتاب', 'ملف الكتاب فيه مشكلة. بلغ الإدارة.'); }
-  bytes = null;
+    pdf = await Promise.race([failed, pdfjs.getDocument({ range: transport, disableAutoFetch: true, disableStream: true,
+      isEvalSupported: false, enableXfa: false, disableFontFace: false }).promise]);
+    opened = true;
+  } catch (e) { console.error(e); return stopWith('تعذر فتح الكتاب', 'حاول تاني بعد شوية. لو المشكلة استمرت بلغ الإدارة.'); }
   viewer(book, pdf);
 }
 
@@ -65,14 +74,17 @@ function viewer(book, pdf) {
   // dir=ltr ضروري: pdf.js بيرسم الحروف بترتيب جاهز، ولو الـ canvas ورث RTL من الصفحة العربي بيظهر متداخل
   const canvas = h('canvas', { class: 'page-canvas', dir: 'ltr', 'aria-label': 'صفحة من الكتاب', draggable: 'false' });
   const stage = h('div', { class: 'stage', tabindex: '0' }, canvas);
+  const waiting = h('p', { class: 'muted small center', id: 'page-wait', role: 'status', hidden: true }, 'جارٍ تحميل الصفحة...');
   const pageInput = h('input', { type: 'number', id: 'page-input', min: 1, max: total, value: 1, inputmode: 'numeric', 'aria-label': 'رقم الصفحة' });
   const zoomLabel = h('span', { class: 'zoom-label', id: 'zoom-label' }, '100%');
   const btn = (label, title, fn, idv) => h('button', { type: 'button', class: 'btn outline', title, 'aria-label': title, id: idv, onclick: fn }, label);
 
   async function render() {
     const mine = ++drawing;
+    const slow = setTimeout(() => { if (mine === drawing) waiting.hidden = false; }, 400);
+    const settle = () => { clearTimeout(slow); if (mine === drawing) waiting.hidden = true; };
     const p = await pdf.getPage(page);
-    if (mine !== drawing) return;
+    if (mine !== drawing) { settle(); return; }
     const base = p.getViewport({ scale: 1 });
     const width = stage.clientWidth - 16, height = Math.max(320, window.innerHeight - stage.getBoundingClientRect().top - 24);
     const fit = mode === 'page' ? Math.min(width / base.width, height / base.height) : width / base.width;
@@ -84,6 +96,8 @@ function viewer(book, pdf) {
     canvas.style.width = Math.floor(view.width) + 'px'; canvas.style.height = Math.floor(view.height) + 'px';
     task = p.render({ canvasContext: canvas.getContext('2d'), viewport: view, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null });
     try { await task.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') console.error(e); }
+    settle();
+    if (mine !== drawing) return;
     pageInput.value = page; zoomLabel.textContent = Math.round(zoom * 100) + '%';
     prev.disabled = page <= 1; next.disabled = page >= total;
     stage.dataset.page = String(page);
@@ -105,7 +119,7 @@ function viewer(book, pdf) {
   const reader = h('section', { class: 'reader', 'data-book': book.id },
     h('div', { class: 'reader-head' }, h('h1', {}, book.title), h('p', { class: 'muted' }, book.author)),
     book.status !== 'published' ? h('p', { class: 'note' }, 'معاينة للإدارة: الكتاب ده مش منشور للزوار.') : null,
-    toolbar, stage, h('p', { class: 'muted small center' }, 'القراءة من داخل الموقع بس. التنزيل والطباعة والنسخ مش متاحين.'));
+    toolbar, waiting, stage, h('p', { class: 'muted small center' }, 'القراءة من داخل الموقع بس. التنزيل والطباعة والنسخ مش متاحين.'));
   root.replaceChildren(reader);
 
   document.addEventListener('keydown', (e) => {
