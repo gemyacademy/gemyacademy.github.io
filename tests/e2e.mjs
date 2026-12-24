@@ -404,12 +404,13 @@ await step('PDF عربي: الحروف متصلة ومطابقة لرسم مرج
   await visitor.screenshot({ path: 'shots/after-reader-arabic-1280.png', fullPage: true });
 });
 await step('كتاب كبير: القارئ بيحمّل الأجزاء عند الحاجة مش الملف كله', async () => {
-  // نفس الملف العربي بعد حشو 4.5 م.ب جوه تعليق قبل الفهرس: 6 أجزاء، والصفحات في الأول والفهرس في الآخر
+  // نفس الملف العربي وقبل الفهرس كائن بيانات 4.5 م.ب (زي صورة كبيرة): 6 أجزاء، والصفحات في الأول والفهرس في الآخر
   const src = readFileSync('fixtures/arabic-sample.pdf'), at = src.lastIndexOf('\nxref'), pad = 4500000;
+  const head = Buffer.from(`\n999 0 obj\n<</Length ${pad}>>\nstream\n`), tail = Buffer.from('\nendstream\nendobj');
   assert.ok(at > 0, 'fixture has no xref table');
-  const big = Buffer.concat([src.subarray(0, at), Buffer.from('\n%'), Buffer.alloc(pad, 0x20), src.subarray(at)]);
+  const big = Buffer.concat([src.subarray(0, at), head, Buffer.alloc(pad, 0x20), tail, src.subarray(at)]);
   const old = Number(/startxref\s+(\d+)/.exec(src.toString('latin1'))[1]);
-  const file = Buffer.from(big.toString('latin1').replace(/startxref\s+\d+/, 'startxref\n' + (old + pad + 2)), 'latin1');
+  const file = Buffer.from(big.toString('latin1').replace(/startxref\s+\d+/, 'startxref\n' + (old + pad + head.length + tail.length)), 'latin1');
   await go(owner, 'admin/books.html'); await owner.locator('#b-title').waitFor(); await idle();
   await owner.fill('#b-title', 'كتاب كبير تجريبي'); await owner.fill('#b-author', 'مؤلف'); await owner.selectOption('#b-status', 'published');
   await owner.setInputFiles('#b-pdf', { name: 'big.pdf', mimeType: 'application/pdf', buffer: file });
